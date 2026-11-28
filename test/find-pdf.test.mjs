@@ -338,6 +338,21 @@ test("no window when no item is tried", async () => {
   assert.equal(d.calls.progress, undefined);
 });
 
+test("an unexpected error still finishes the progress window and clears running", async () => {
+  const { Zotero, items } = fakeZotero();
+  const a = makeItem(Zotero, items, 1, { doi: "10.1/a" });
+  const bad = makeItem(Zotero, items, 2, { doi: "10.1/b" });
+  const d = deps({
+    request: async () => {
+      bad.isRegularItem = () => { throw new Error("boom"); };
+      return { status: 404, response: null };
+    },
+  });
+  await assert.rejects(findPDFs(Gam(Zotero), [a, bad], d), /boom/);
+  assert.equal(d.calls.progress.status, "boom");
+  assert.notEqual(await findPDFs(Gam(Zotero), [], deps()), null);
+});
+
 // A progress queue that behaves as Zotero 10.0.9's: getRows gives the live list, cancel empties it, and
 // setStatus(null) throws.
 function fakeQueues() {

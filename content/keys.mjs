@@ -228,7 +228,7 @@ export async function assignKeys(Gam, items, { name = "", confirm }) {
   if (assigning) return stop("Citation keys: a batch is still running.", false);
   assigning = true;
   try {
-    return await exclusive(() => assignKeysNow(Gam, items, confirm, name, stop));
+    return await assignKeysNow(Gam, items, confirm, name, stop);
   } finally {
     assigning = false;
   }
@@ -256,30 +256,33 @@ async function assignKeysNow(Gam, items, confirm, name, stop) {
 
   const wanted = new Set(chosen);
   const byId = new Map(regular.map((i) => [i.id, i]));
-  const taken = await takenKeys(Gam);
-  let assigned = 0;
-  const errors = [];
-  for (const row of toAssign) {
-    if (!wanted.has(row.id)) continue;
-    const item = byId.get(row.id);
-    const now = Gam.itemInfo(item).citekey;
-    if (now) {
-      errors.push(`"${row.title}" has the key ${now} now. gam did not change it.`);
-      continue;
+  const { assigned, errors } = await exclusive(async () => {
+    const taken = await takenKeys(Gam);
+    let assigned = 0;
+    const errors = [];
+    for (const row of toAssign) {
+      if (!wanted.has(row.id)) continue;
+      const item = byId.get(row.id);
+      const now = Gam.itemInfo(item).citekey;
+      if (now) {
+        errors.push(`"${row.title}" has the key ${now} now. gam did not change it.`);
+        continue;
+      }
+      if (taken.has(row.citekey)) {
+        errors.push(`${row.citekey} is used now, after the preview. "${row.title}" got no key.`);
+        continue;
+      }
+      try {
+        await saveCitekey(Zotero, item, row.citekey);
+        taken.add(row.citekey);
+        remember(Gam, row.id, row.citekey);
+        assigned += 1;
+      } catch (e) {
+        errors.push(`"${row.title}": ${e.message || e}`);
+      }
     }
-    if (taken.has(row.citekey)) {
-      errors.push(`${row.citekey} is used now, after the preview. "${row.title}" got no key.`);
-      continue;
-    }
-    try {
-      await saveCitekey(Zotero, item, row.citekey);
-      taken.add(row.citekey);
-      remember(Gam, row.id, row.citekey);
-      assigned += 1;
-    } catch (e) {
-      errors.push(`"${row.title}": ${e.message || e}`);
-    }
-  }
+    return { assigned, errors };
+  });
   notify(Zotero, [`${assigned} citation key${assigned === 1 ? "" : "s"} assigned.`, ...errors].join("\n"), errors.length === 0);
   return { assigned, errors, cancelled: false };
 }

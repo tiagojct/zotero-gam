@@ -6,14 +6,14 @@ import { safeFileKey } from "./lib/citekey.mjs";
 import { joinPath } from "./lib/paths.mjs";
 import { buildUri, childNoteHtml, parseUris } from "./lib/obsidian.mjs";
 import { missingLinks, linksTo } from "./lib/state.mjs";
-
-// Items that linkNote works on now: a second call for the same item does nothing.
-const linking = new Set();
 import { createFile } from "./vault.mjs";
-import { libraryCitekeys, saveCitekey } from "./keys.mjs";
+import { libraryCitekeys, takenKeys, saveCitekey } from "./keys.mjs";
 import { exclusive } from "./queue.mjs";
 import { notify } from "./notify.mjs";
 import { openInObsidian, noteState, canChange } from "./ui/common.mjs";
+
+// Items that linkNote works on now: a second call for the same item does nothing.
+const linking = new Set();
 
 /** Throws with a message for the user when gam must not change the item. */
 function checkItem(Gam, item) {
@@ -84,7 +84,7 @@ async function writeNote(Gam, item, proposedKey) {
   if (existingKey && !safeFileKey(existingKey)) {
     throw new Error(`The citekey "${existingKey}" cannot be used as a file name. Nothing was written.`);
   }
-  const taken = existingKey ? new Set() : new Set([...(await libraryCitekeys(Zotero)), ...Gam.state.index.citekeys()]);
+  const taken = existingKey ? new Set() : await takenKeys(Gam);
   if (!existingKey && proposedKey && taken.has(proposedKey)) {
     throw new Error(`The citekey "${proposedKey}" is used now, after the preview. Nothing was written.`);
   }
@@ -240,8 +240,7 @@ export async function collectionItems(Zotero, collection) {
 
 /** The plan for items (see lib/plan-batch.mjs), made without any write. */
 export async function planItems(Gam, items) {
-  const Zotero = Gam.Zotero;
-  const taken = new Set([...(await libraryCitekeys(Zotero)), ...Gam.state.index.citekeys()]);
+  const taken = await takenKeys(Gam);
   const entries = items.map((item) => {
     const json = item.toJSON();
     let skip = null;

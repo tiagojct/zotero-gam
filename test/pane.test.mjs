@@ -19,7 +19,10 @@ class Node {
   append(...c) { this.children.push(...c); }
   replaceChildren(...c) { this.children = c; }
   addEventListener(t, fn) { this.listeners[t] = fn; }
-  querySelector() { return null; }
+  querySelector(sel) {
+    if (sel === "[data-gam-cited]") return this.find((n) => n.dataset.gamCited === "1");
+    return null;
+  }
   text() { return [this.textContent, ...this.children.map((c) => c.text())].join(" ").trim(); }
   find(pred) {
     if (pred(this)) return this;
@@ -64,17 +67,21 @@ test("after Create note, the section is not drawn again for the item of the clic
   assert.ok(body.text().includes("No literature note."));
 });
 
-test("after Create note, the section of the same item is drawn again", async () => {
+test("after Create note, the section of the same item is drawn again with Cited in", async () => {
   const s = setup();
   const body = new Node("div");
   const a = s.item(1, "A");
   render(s.Gam, { doc, body, item: a });
   const button = body.find((n) => n.tag === "button");
   const done = button.listeners.click({ target: button });
-  s.Gam.state.index = buildIndex([{ path: "lit/x.md", text: "---\ntitle: Title of A\nzotero: zotero://select/library/items/KEY10000\n---\n" }], { literatureFolder: "lit" });
+  s.Gam.state.index = buildIndex([
+    { path: "lit/x.md", text: "---\ntitle: Title of A\ncitekey: x2020\nzotero: zotero://select/library/items/KEY10000\n---\n" },
+    { path: "notes/essay.md", text: "See zotero://select/library/items/KEY10000." },
+  ], { literatureFolder: "lit" });
   s.finish();
   await done;
   assert.ok(body.text().includes("Title of A"), body.text());
+  assert.ok(body.text().includes("Cited in") && body.text().includes("essay"), body.text());
 });
 
 test("a note with no Zotero link gets the button Add Zotero link; it calls the action", async () => {

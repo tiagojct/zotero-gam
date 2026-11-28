@@ -161,9 +161,12 @@ test("a new citekey avoids the keys of the library (native field and Extra) and 
   const s = setup();
   s.Gam.Zotero.DB.columnQueryAsync = async (sql, params) =>
     params[0] === "citationKey" ? ["gamtest2026"] : ["Note\nCitation Key: gamtest2026a"];
-  s.Gam.state.index = buildIndex([{ path: "lit/gamtest2026b.md", text: "" }], { literatureFolder: "lit" });
+  s.Gam.state.index = buildIndex([
+    { path: "lit/Gamtest2026b.md", text: "" },
+    { path: "lit/gamtest2026c.md", text: "---\ncitekey: other2026\n---\n" },
+  ], { literatureFolder: "lit" });
   const r = await createNote(s.Gam, s.item);
-  assert.ok(!["gamtest2026", "gamtest2026a", "gamtest2026b"].includes(r.citekey), r.citekey);
+  assert.ok(!["gamtest2026", "gamtest2026a", "gamtest2026b", "gamtest2026c"].includes(r.citekey), r.citekey);
   assert.match(r.citekey, /^gamtest2026[a-z]+$/);
   assert.equal(s.item.fields.citationKey, r.citekey);
 });

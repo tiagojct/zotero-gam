@@ -350,8 +350,11 @@ export const Gam = {
 
   scheduleLinks() {
     clearTimeout(linksTimer);
+    const thisRun = run;
     linksTimer = setTimeout(() => {
-      this.loadLinks().then(() => this.notifyRefresh()).catch((e) => Zotero.logError(e));
+      this.loadLinks(thisRun).then(() => {
+        if (thisRun === run) this.notifyRefresh();
+      }).catch((e) => Zotero.logError(e));
     }, 1000);
   },
 

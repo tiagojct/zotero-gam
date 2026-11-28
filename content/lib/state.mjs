@@ -57,9 +57,11 @@ export function columnSignature(index, links) {
   if (!index) return "";
   const parts = [`r\t${index.refsSignature()}`];
   parts.push(...index.notes().map((n) => `n\t${n.path}\t${n.citekey}\t${n.itemKey}\t${n.status}`).sort());
+  const linkParts = [];
   for (const [id, list] of links) {
-    for (const l of list) parts.push(`l\t${id}\t${l.vault.toLowerCase()}\t${l.file}\t${index.hasPath(l.file)}`);
+    for (const l of list) linkParts.push(`l\t${id}\t${l.vault.toLowerCase()}\t${l.file}\t${index.hasPath(l.file)}`);
   }
+  parts.push(...linkParts.sort());
   return parts.join("\n");
 }
 

@@ -84,7 +84,10 @@ export function render(Gam, { doc, body, item, setSectionSummary }) {
     return Promise.resolve(action?.(item)).finally(() => {
       if (b?.isConnected) b.disabled = false;
       // Draw again only if the body still shows this item: the user can select another item meanwhile.
-      if (body.isConnected && shownItem.get(body) === item) render(Gam, { doc, body, item, setSectionSummary });
+      if (body.isConnected && shownItem.get(body) === item) {
+        render(Gam, { doc, body, item, setSectionSummary });
+        renderCitedIn(Gam, { doc, body, item });
+      }
     });
   };
   // No write buttons for an item that gam cannot change (trash, read-only library).

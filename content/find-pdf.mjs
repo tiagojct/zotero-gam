@@ -203,6 +203,13 @@ export async function findPDFs(Gam, items, deps = defaultDeps(Gam.Zotero)) {
       if (result.hosted) counts.hosted += 1;
       progress.update(item.id, ...ROW_RESULT[result.hosted ? "hosted" : result.count]);
     }
+  } catch (e) {
+    try {
+      progress?.finish(e?.message || String(e));
+    } catch (e2) {
+      Zotero.logError(e2);
+    }
+    throw e;
   } finally {
     running = false;
   }

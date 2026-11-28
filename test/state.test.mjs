@@ -51,6 +51,9 @@ test("columnSignature changes when a status, a linked file or the references cha
   assert.notEqual(columnSignature(buildIndex([...files, { path: "sub-sub/literature/gone.md", text: "" }], lit), links), s1);
   assert.notEqual(columnSignature(buildIndex(files, lit), new Map()), s1);
   assert.equal(columnSignature(null, new Map()), "");
+  const linksA = new Map([[1, [{ vault: "v", file: "a.md" }]], [2, [{ vault: "v", file: "b.md" }]]]);
+  const linksB = new Map([[2, [{ vault: "v", file: "b.md" }]], [1, [{ vault: "v", file: "a.md" }]]]);
+  assert.equal(columnSignature(buildIndex(files, lit), linksA), columnSignature(buildIndex(files, lit), linksB));
 });
 
 test("isNoteEvent: only events on notes count", () => {

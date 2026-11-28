@@ -267,6 +267,7 @@ export function makeFolderImport({ Zotero, enabled, folder, done, check, notify,
     changed() {
       round += 1;
       seen = new Map();
+      handled.clear();
       told.clear();
     },
     stop() {

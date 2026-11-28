@@ -236,6 +236,24 @@ test("an automatic key that starts during Citation keys waits for it, so no key 
   assert.equal(fresh.fields.citationKey, "smith2020a");
 });
 
+test("autoKeys is not blocked while the Citation keys preview dialog is open", async () => {
+  const s = setup();
+  const planned = s.makeItem(1, { lastName: "Kim" });
+  const fresh = s.makeItem(2, { lastName: "Park" });
+  let release;
+  const dialog = assignKeys(s.Gam, [planned], {
+    confirm: () => new Promise((resolve) => { release = () => resolve([1]); }),
+  });
+  await new Promise((r) => setTimeout(r, 10));
+  const given = await autoKeys(s.Gam, [2]);
+  assert.deepEqual(given, ["park2020"]);
+  assert.equal(fresh.fields.citationKey, "park2020");
+  release();
+  const r = await dialog;
+  assert.equal(r.assigned, 1);
+  assert.equal(planned.fields.citationKey, "kim2020");
+});
+
 test("takenKeys has the file name of a note whose citekey is another one", async () => {
   const s = setup({ vaultFiles: [{ path: "lit/smith2020.md", text: "---\ncitekey: smith2020b\n---\n" }] });
   const taken = await takenKeys(s.Gam);

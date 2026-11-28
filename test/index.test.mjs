@@ -36,6 +36,7 @@ test("citedIn joins citekey, item key and DOI matches, without the note itself",
 
 test("hasPath and citekeys", () => {
   assert.ok(ix.hasPath("sub-sub/literature/cai2026.md"));
+  assert.ok(ix.hasPath("Sub-Sub/Literature/CAI2026.md"));
   assert.ok(!ix.hasPath("sub-sub/literature/gone.md"));
   assert.deepEqual([...ix.citekeys()].sort(), ["cai2026", "nofm"]);
 });

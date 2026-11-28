@@ -391,6 +391,22 @@ test("a file that cannot be moved is imported only one time, with a notice", asy
   assert.deepEqual(s.imported, ["a.pdf"]);
 });
 
+test("a file that failed to move is retried after changed() with a working target folder", async () => {
+  const s = setup();
+  s.put("a.pdf");
+  fs.writeFileSync(path.join(s.root, "block"), "");
+  s.done = path.join(s.root, "block", "x");
+  s.w.start();
+  await s.tick();
+  await s.tick();
+  assert.deepEqual([s.imported, s.left()], [["a.pdf"], ["a.pdf"]]);
+  s.done = path.join(s.root, "ok");
+  s.w.changed();
+  await s.tick();
+  await s.tick();
+  assert.deepEqual([s.imported, s.left(), s.moved()], [["a.pdf"], [], ["a.pdf"]]);
+});
+
 test("a folder that is missing or not allowed gives one notice, and works when it is right", async () => {
   const s = setup();
   s.folder = path.join(s.root, "nope");

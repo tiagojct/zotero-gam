@@ -65,7 +65,7 @@ export function buildIndex(files, { literatureFolder, cache = null }) {
 
   for (const f of files) {
     const path = nfc(f.path);
-    paths.add(path);
+    paths.add(path.toLowerCase());
     // A file in an excluded folder exists (a link to it is not "missing"), but its references do not count.
     if (f.excluded) continue;
     seen.add(path);
@@ -97,7 +97,7 @@ export function buildIndex(files, { literatureFolder, cache = null }) {
       return (citekey && byCitekey.get(nfc(citekey))) || (itemKey && byItemKey.get(itemKey)) || null;
     },
     hasPath(path) {
-      return paths.has(nfc(path));
+      return paths.has(nfc(path).toLowerCase());
     },
     citedIn({ citekey, itemKey, doi } = {}) {
       const own = this.noteFor({ citekey, itemKey })?.path;
