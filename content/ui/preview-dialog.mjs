@@ -7,9 +7,10 @@
 export function confirmNotes(Gam, preview) {
   const win = Gam.Zotero.getMainWindow();
   const n = preview.rows.length;
+  const where = preview.folder ? `in ${preview.folder}/` : "at the vault root";
   const io = {
     title: `Create notes: ${preview.name || "collection"}`,
-    intro: `${n} note${n === 1 ? "" : "s"} will be written in ${preview.folder}/. `
+    intro: `${n} note${n === 1 ? "" : "s"} will be written ${where}. `
       + "Nothing is written until you select Create. Clear the box of a note to leave it out.",
     rows: preview.rows.map((r) => ({ id: r.id, title: r.title, relPath: r.relPath, newKey: r.newKey })),
     skipped: preview.skipped,

@@ -104,6 +104,19 @@ test("confirmNotes opens a modal dialog on preview.xhtml and returns the selecti
   assert.deepEqual(call.io.rows.map((r) => r.id), [1, 2, 3]);
 });
 
+test("confirmNotes says the vault root when the literature folder is empty", () => {
+  let call = null;
+  const Gam = {
+    Zotero: {
+      getMainWindow: () => ({
+        openDialog: (url, name, flags, io) => { call = { io }; io.selected = null; },
+      }),
+    },
+  };
+  confirmNotes(Gam, { name: "My papers", folder: "", rows, skipped: [] });
+  assert.match(call.io.intro, /3 notes will be written at the vault root/);
+});
+
 test("the key dialog shows each key and title, the problems, and names the action", () => {
   const io = {
     title: "Citation keys: L", intro: "2 items", verb: "Assign", noun: ["key", "keys"],
