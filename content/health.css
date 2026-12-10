@@ -1,0 +1,14 @@
+/* The health check dialog. The colours come from feeds.css; this file is the layout. */
+.gam-health { display: flex; flex-direction: column; gap: 12px; min-width: 620px; max-width: 900px; }
+.gam-health-head { font-family: "IBM Plex Serif", Georgia, serif; font-size: 1.2em; font-weight: 600; }
+.gam-health-intro { color: var(--gam-text-muted); }
+.gam-health-section { display: flex; flex-direction: column; gap: 3px; }
+.gam-health-title { font-weight: 600; }
+.gam-health-count { color: var(--gam-text-muted); font-weight: 400; }
+.gam-health-list { max-height: 160px; overflow-y: auto; padding: 4px 6px; border-inline-start: 2px solid var(--gam-border-subtle); }
+.gam-health-row { display: flex; align-items: center; gap: 8px; padding: 2px 0; }
+.gam-health-path { color: var(--gam-text-secondary); overflow-wrap: anywhere; }
+.gam-health-error { color: var(--gam-text); }
+.gam-health-none { color: var(--gam-text-muted); }
+.gam-health-open { margin-inline-start: auto; padding: 1px 7px; border: 1px solid var(--gam-border-subtle);
+  border-radius: 5px; background: transparent; color: var(--gam-text); font: inherit; cursor: default; }

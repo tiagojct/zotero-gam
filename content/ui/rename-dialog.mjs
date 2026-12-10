@@ -47,6 +47,6 @@ export async function renameKeyCommand(Gam, item) {
     return result;
   }
   const count = result.files.reduce((n, file) => n + file.count, 0);
-  notify(Gam.Zotero, `Renamed ${oldKey} to ${result.note ? result.note.to.replace(/\.md$/, "").split("/").pop() : input.value}. ${count} citation${count === 1 ? "" : "s"} updated.`, true);
+  notify(Gam.Zotero, `Renamed ${oldKey} to ${input.value}. ${count} citation${count === 1 ? "" : "s"} updated.`, true);
   return result;
 }

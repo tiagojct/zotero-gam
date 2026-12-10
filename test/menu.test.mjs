@@ -74,9 +74,10 @@ test("Assign citation keys shows only for selected items without a key that gam 
   assert.equal(visible(e2, { items: [{ ...editable, isRegularItem: () => false }] }), false);
 });
 
-test("the Tools menu has Citation keys", () => {
+test("the Tools menu has Citation keys and Health check", () => {
   const s = setup();
   assert.ok(s.find("gam-tools", "gam-menu-keys-library"));
+  assert.ok(s.find("gam-tools", "gam-menu-health"));
   assert.equal(s.menus["gam-tools"].target, "main/menubar/tools");
 });
 

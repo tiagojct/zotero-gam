@@ -10,6 +10,8 @@ import { canFind } from "../find-pdf.mjs";
 import { updateNotes } from "../update-note.mjs";
 import { confirmUpdates } from "./update-dialog.mjs";
 import { renameKeyCommand } from "./rename-dialog.mjs";
+import { collectHealth } from "../health.mjs";
+import { showHealth } from "./health-dialog.mjs";
 
 export function registerMenus(Gam) {
   const Zotero = Gam.Zotero;
@@ -231,6 +233,13 @@ export function registerMenus(Gam) {
         menuType: "menuitem",
         l10nID: "gam-menu-feeds",
         onCommand: () => Gam.actions.openFeeds?.(),
+      },
+      {
+        menuType: "menuitem",
+        l10nID: "gam-menu-health",
+        onCommand: () => {
+          collectHealth(Gam).then((health) => showHealth(Gam, health)).catch((e) => report(e));
+        },
       },
       {
         menuType: "menuitem",
