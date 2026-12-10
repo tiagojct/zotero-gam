@@ -28,6 +28,7 @@
   let itemsPane = null;
   let itemsHead = null;
   let itemsListBox = null;
+  let previewPane = null;
   let markReadButton = null;
   let markUnreadButton = null;
   const filterButtons = new Map();
@@ -73,6 +74,7 @@
       button.addEventListener("click", () => {
         state.filter = filter.id;
         renderItems();
+        renderPreview(state.selectedItem);
       });
       filterButtons.set(filter.id, button);
       filters.append(button);
@@ -88,11 +90,11 @@
     itemsListBox = h("div", null, "gam-list");
     itemsPane.append(itemsHead, filters, actions, itemsListBox);
 
-    const preview = h("div", null, "gam-pane gam-preview");
-    preview.id = "gam-preview";
-    preview.append(h("div", "Select an item", "gam-empty"));
+    previewPane = h("div", null, "gam-pane gam-preview");
+    previewPane.id = "gam-preview";
+    previewPane.append(h("div", "Select an item", "gam-empty"));
 
-    columns.append(feedsPane, itemsPane, preview);
+    columns.append(feedsPane, itemsPane, previewPane);
     app.append(columns);
     root.append(app);
   }
@@ -197,6 +199,65 @@
     state.itemID = item.id;
     state.selectedItem = item;
     renderItems();
+    renderPreview(item);
+  }
+
+  function previewLink(url, text) {
+    const link = h("a", text, "gam-preview-link");
+    link.href = url;
+    link.addEventListener("click", (event) => {
+      event.preventDefault();
+      Zotero.launchURL(url);
+    });
+    return link;
+  }
+
+  function renderAbstract(box, entry) {
+    box.replaceChildren();
+    if (!entry?.text || entry.source === "none") {
+      box.append(h("div", "No abstract available.", "gam-empty"));
+      return;
+    }
+    const labels = { openalex: "Abstract (OpenAlex)", crossref: "Abstract (Crossref)", feed: "Abstract (feed)" };
+    box.append(h("div", labels[entry.source] || "Abstract", "gam-preview-label"));
+    box.append(h("div", entry.text, "gam-preview-abstract"));
+  }
+
+  function renderPreview(item) {
+    const token = ++state.abstractToken;
+    previewPane.replaceChildren();
+    if (!item) {
+      previewPane.append(h("div", "Select an item", "gam-empty"));
+      return;
+    }
+    const fields = api.itemFields(item);
+    previewPane.append(h("div", fields.title || "(no title)", "gam-preview-title"));
+    if (fields.authors.length) previewPane.append(h("div", fields.authors.join("; "), "gam-preview-authors"));
+    const meta = [fields.venue, fields.date].filter(Boolean).join(" · ");
+    if (meta) previewPane.append(h("div", meta, "gam-preview-meta"));
+    const links = h("div", null, "gam-preview-links");
+    if (fields.doi) links.append(previewLink(`https://doi.org/${encodeURI(fields.doi)}`, `doi:${fields.doi}`));
+    if (/^https?:\/\//i.test(fields.url)) links.append(previewLink(fields.url, "Source"));
+    if (links.childNodes.length) previewPane.append(links);
+
+    const box = h("div", null, "gam-abstract");
+    previewPane.append(box);
+    const key = api.normDoi(fields.doi) || `item:${item.id}`;
+    const cached = state.abstractCache.get(key);
+    if (cached) {
+      renderAbstract(box, cached);
+      return;
+    }
+    box.append(h("div", "Loading abstract…", "gam-empty"));
+    api.abstractFor(Zotero, fields).then((entry) => {
+      if (token !== state.abstractToken) return;
+      state.abstractCache.set(key, entry);
+      renderAbstract(box, entry);
+    }).catch((error) => {
+      if (token !== state.abstractToken) return;
+      renderAbstract(box, { text: "", source: "none" });
+      Zotero.logError(error);
+    });
   }
 
   async function toggleRead(item) {
@@ -229,6 +290,7 @@
       state.selectedItem = visible[0] ?? null;
     }
     renderItems();
+    renderPreview(state.selectedItem);
   }
 
   async function reload() {
@@ -247,6 +309,14 @@
     state.selectedItem = null;
     renderFeeds();
     await loadItems();
+  }
+
+  async function run(action) {
+    try {
+      await action();
+    } catch (error) {
+      Zotero.logError(error);
+    }
   }
 
   async function load() {

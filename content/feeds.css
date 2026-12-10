@@ -39,3 +39,12 @@ html, body { margin: 0; padding: 0; height: 100%; }
 .gam-dot.unread { background: AccentColor; }
 .gam-dot.read { opacity: 0; }
 .gam-item-row:hover .gam-dot.read, .gam-dot.read:focus-visible { opacity: 0.5; box-shadow: inset 0 0 0 1px currentColor; }
+.gam-preview-title { font-size: 1.08em; font-weight: 600; line-height: 1.35; margin-bottom: 6px; }
+.gam-preview-authors { line-height: 1.4; margin-bottom: 2px; }
+.gam-preview-meta { opacity: 0.7; margin-bottom: 4px; }
+.gam-preview-links { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
+.gam-preview-link { color: LinkText; text-decoration: none; }
+.gam-preview-link:hover { text-decoration: underline; }
+.gam-abstract { margin-top: 4px; }
+.gam-preview-label { font-weight: 600; margin-bottom: 4px; }
+.gam-preview-abstract { max-height: 42vh; overflow-y: auto; line-height: 1.5; padding-inline-end: 6px; }
