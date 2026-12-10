@@ -43,8 +43,9 @@ test("filterByRead returns the items of the mode", () => {
   assert.deepEqual(filterByRead(items, "all").map((i) => i.id), [1, 2]);
 });
 
-test("unreadTotal adds the counts", () => {
+test("unreadTotal adds the counts of feed rows and of Zotero feeds", () => {
   assert.equal(unreadTotal([{ unreadCount: 2 }, { unreadCount: 0 }, { unreadCount: 5 }]), 7);
+  assert.equal(unreadTotal([{ unread: 8 }, { unreadCount: 2 }, { unread: 0 }]), 10);
   assert.equal(unreadTotal([]), 0);
 });
 

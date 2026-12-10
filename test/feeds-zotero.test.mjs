@@ -118,6 +118,28 @@ test("saveFeedItem marks a failed translate as an error and leaves the item unre
   assert.deepEqual(feedItem.reads, []);
 });
 
+test("a second save of the same feed item while one runs is refused", async () => {
+  const s = makeZotero();
+  const feedItem = makeItem(1);
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  let translations = 0;
+  feedItem.translate = async () => {
+    translations += 1;
+    if (translations === 1) await gate;
+    return null;
+  };
+  const ix = await buildLibraryIndex(s.Zotero);
+  const first = saveFeedItem({ Zotero: s.Zotero }, feedItem, { libraryIndex: ix });
+  const second = await saveFeedItem({ Zotero: s.Zotero }, feedItem, { libraryIndex: ix });
+  release();
+  const r = await first;
+  assert.equal(second.ok, false);
+  assert.match(second.error, /already running/);
+  assert.equal(r.ok, true);
+  assert.equal(translations, 1);
+});
+
 test("saveFeedItem uses the item that translate returns", async () => {
   const saved = makeItem(20);
   const s = makeZotero();

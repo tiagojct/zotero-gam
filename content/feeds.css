@@ -1,4 +1,5 @@
 /* The Feeds window. Colours follow the theme; the selection uses the system accent. */
+:root { color-scheme: light dark; }
 html, body { margin: 0; padding: 0; height: 100%; }
 #gam-feeds-root { height: 100%; }
 .gam-feeds { display: flex; flex-direction: column; height: 100vh; }

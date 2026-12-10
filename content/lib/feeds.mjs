@@ -86,9 +86,9 @@ export function filterByRead(items, mode) {
   return list.slice();
 }
 
-/** The number of unread items of all feeds. */
+/** The number of unread items of all feeds: feed rows use "unread", Zotero feeds "unreadCount". */
 export function unreadTotal(feeds) {
-  return (feeds || []).reduce((sum, feed) => sum + (Number(feed?.unreadCount) || 0), 0);
+  return (feeds || []).reduce((sum, feed) => sum + (Number(feed?.unread ?? feed?.unreadCount) || 0), 0);
 }
 
 /** OpenAlex abstract_inverted_index to text, in position order. */

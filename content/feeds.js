@@ -25,7 +25,10 @@
     notifierID: null,
     timer: null,
     busy: false,
+    saving: false,
+    vaultListener: null,
   };
+  const pending = { reload: false, index: false };
   let root = null;
   let feedListBox = null;
   let itemsPane = null;
@@ -320,9 +323,12 @@
       return;
     }
     if (!visible.length) {
+      state.itemID = null;
+      state.selectedItem = null;
       itemsListBox.replaceChildren(h("div", "No items in this filter.", "gam-empty"));
       return;
     }
+    const hadFocus = itemsListBox.contains(document.activeElement);
     itemsListBox.replaceChildren();
     for (const item of visible) {
       itemsListBox.append(itemRow(item));
@@ -330,6 +336,10 @@
     if (!visible.some((item) => item.id === state.itemID)) {
       state.itemID = null;
       state.selectedItem = null;
+    }
+    if (hadFocus) {
+      const next = itemsListBox.querySelector(".gam-item-row.selected") || itemsListBox.querySelector(".gam-item-row");
+      next?.focus({ preventScroll: true });
     }
   }
 
@@ -363,6 +373,7 @@
     const choose = () => selectItem(item);
     row.addEventListener("click", choose);
     row.addEventListener("keydown", (event) => {
+      if (event.target !== row) return;
       if (event.key === "Enter" || event.key === " ") {
         event.preventDefault();
         choose();
@@ -442,8 +453,14 @@
     const actions = h("div", null, "gam-preview-actions");
     const primary = actionButton(buttons.primary, item, true);
     const secondary = actionButton(buttons.secondary, item, false);
-    if (primary) actions.append(primary);
-    if (secondary) actions.append(secondary);
+    if (primary) {
+      primary.disabled = state.saving;
+      actions.append(primary);
+    }
+    if (secondary) {
+      secondary.disabled = state.saving;
+      actions.append(secondary);
+    }
     if (actions.childNodes.length) previewPane.append(actions);
     if (buttons.noteReason) previewPane.append(h("div", buttons.noteReason, "gam-note-reason"));
 
@@ -468,6 +485,7 @@
   }
 
   async function runAction(action, item) {
+    if (state.saving) return;
     const fields = api.itemFields(item);
     if (action === "open-note" || action === "open-item") {
       const savedItem = savedItemFor(fields);
@@ -481,21 +499,30 @@
       }
       return;
     }
-    const result = await api.saveFeedItem(Gam, item, { libraryIndex: state.index, note: action !== "save" });
-    if (!result.ok) {
-      api.notify(`Could not save: ${result.error}`, false);
-      return;
+    state.saving = true;
+    setBusy(true);
+    renderPreview(item);
+    try {
+      const result = await api.saveFeedItem(Gam, item, { libraryIndex: state.index, note: action !== "save" });
+      if (!result.ok) {
+        api.notify(`Could not save: ${result.error}`, false);
+        return;
+      }
+      const lines = [];
+      if (result.created) lines.push(`Saved to My Library: ${fields.title || "item"}`);
+      if (result.note?.path) lines.push(`Note created: ${result.note.path}`);
+      if (result.note?.openError) lines.push(result.note.openError);
+      if (!result.created && !result.note?.path) lines.push(`Already in My Library: ${fields.title || "item"}`);
+      if (result.identified === false) lines.push("Saved, but gam could not identify the new item in My Library.");
+      if (result.noteError) lines.push(result.noteError);
+      if (result.readError) lines.push(result.readError);
+      api.notify(lines.join("\n"), true);
+      await refreshAll();
+    } finally {
+      state.saving = false;
+      setBusy(false);
+      if (state.selectedItem === item) renderPreview(item);
     }
-    const lines = [];
-    if (result.created) lines.push(`Saved to My Library: ${fields.title || "item"}`);
-    if (result.note?.path) lines.push(`Note created: ${result.note.path}`);
-    if (result.note?.openError) lines.push(result.note.openError);
-    if (!result.created && !result.note?.path) lines.push(`Already in My Library: ${fields.title || "item"}`);
-    if (result.identified === false) lines.push("Saved, but gam could not identify the new item in My Library.");
-    if (result.noteError) lines.push(result.noteError);
-    if (result.readError) lines.push(result.readError);
-    api.notify(lines.join("\n"), true);
-    await refreshAll();
   }
 
   async function toggleRead(item) {
@@ -554,23 +581,58 @@
     await loadItems();
   }
 
-  function scheduleRefresh() {
+  function scheduleRefresh(event, type, ids) {
+    if (type === "feed") {
+      pending.reload = true;
+    } else if (type === "item") {
+      const list = Array.isArray(ids) ? ids : [ids];
+      for (const id of list) {
+        let item = null;
+        try {
+          item = Zotero.Items.get(id);
+        } catch {
+          item = null;
+        }
+        if (!item) {
+          pending.reload = true;
+          pending.index = true;
+          continue;
+        }
+        if (item.libraryID === state.feedID) pending.reload = true;
+        if (item.libraryID === Zotero.Libraries.userLibraryID) pending.index = true;
+      }
+    } else {
+      return;
+    }
     clearTimeout(state.timer);
     state.timer = setTimeout(() => {
       state.timer = null;
-      refreshAll().catch((error) => Zotero.logError(error));
+      const work = { reload: pending.reload, index: pending.index };
+      pending.reload = false;
+      pending.index = false;
+      run(async () => {
+        if (work.reload) await reload();
+        if (work.index) await buildIndex();
+      });
     }, 1000);
   }
 
   function startNotifier() {
     state.notifierID = Zotero.Notifier.registerObserver({
-      notify: scheduleRefresh,
+      notify: (event, type, ids) => scheduleRefresh(event, type, ids),
     }, ["item", "feed"], "gam-feeds");
   }
 
-  function stopNotifier() {
+  function vaultChanged() {
+    renderItems();
+    renderPreview(state.selectedItem);
+  }
+
+  function stopWindow() {
     clearTimeout(state.timer);
     state.timer = null;
+    pending.reload = false;
+    pending.index = false;
     if (state.notifierID) {
       try {
         Zotero.Notifier.unregisterObserver(state.notifierID);
@@ -579,11 +641,16 @@
       }
       state.notifierID = null;
     }
+    const at = Gam.onRefresh.indexOf(state.vaultListener);
+    if (at >= 0) Gam.onRefresh.splice(at, 1);
+    state.vaultListener = null;
   }
 
   async function load() {
     buildWindow();
     startNotifier();
+    state.vaultListener = vaultChanged;
+    Gam.onRefresh.push(state.vaultListener);
     state.feeds = await api.feedList(Zotero);
     const first = state.feeds.find((feed) => feed.unread > 0) || state.feeds[0];
     state.feedID = first ? first.id : null;
@@ -599,5 +666,5 @@
       Zotero.logError(error);
     });
   });
-  window.addEventListener("unload", stopNotifier, { once: true });
+  window.addEventListener("unload", stopWindow, { once: true });
 })();

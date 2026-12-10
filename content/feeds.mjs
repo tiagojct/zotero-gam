@@ -122,12 +122,27 @@ function isZoteroItem(value) {
   return !!value && typeof value.id === "number" && typeof value.getField === "function";
 }
 
+// The saves that run now, by feed item. A second click on a save must not translate the same
+// item twice, which would put two copies in My Library.
+const saving = new Set();
+
 /**
  * Save a feed item to My Library and, optionally, create its literature note.
  * Returns {ok, created, item, identified, note, noteError, readError}, or {ok:false, error}.
  * The feed item is marked read whenever the save itself succeeded.
  */
-export async function saveFeedItem(Gam, feedItem, { libraryIndex, note = false, noteWriter } = {}) {
+export async function saveFeedItem(Gam, feedItem, options = {}) {
+  const key = feedItem?.id ?? feedItem;
+  if (saving.has(key)) return { ok: false, error: "A save is already running." };
+  saving.add(key);
+  try {
+    return await saveFeedItemOnce(Gam, feedItem, options);
+  } finally {
+    saving.delete(key);
+  }
+}
+
+async function saveFeedItemOnce(Gam, feedItem, { libraryIndex, note = false, noteWriter } = {}) {
   const Zotero = Gam.Zotero;
   const index = libraryIndex || await buildLibraryIndex(Zotero);
   const fields = itemFields(feedItem);
