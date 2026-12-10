@@ -3,6 +3,7 @@
 
 import { parseFrontmatter, firstSection } from "./frontmatter.mjs";
 import { extractRefs } from "./refs.mjs";
+import { normDoi } from "./feeds.mjs";
 
 const ZOTERO_KEY = /\/items\/([A-Z0-9]{8})/;
 
@@ -36,6 +37,7 @@ function analyze(path, text, litPrefix) {
     summary: firstSection(body, "## Summary", 3),
     citekey,
     itemKey,
+    doi: normDoi(data.doi),
   };
   return { refs, note };
 }
@@ -57,6 +59,7 @@ export function buildIndex(files, { literatureFolder, cache = null }) {
   const paths = new Set();
   const byCitekey = new Map();
   const byItemKey = new Map();
+  const byDoi = new Map();
   const refsByCitekey = new Map();
   const refsByItemKey = new Map();
   const refsByDoi = new Map();
@@ -87,6 +90,7 @@ export function buildIndex(files, { literatureFolder, cache = null }) {
     if (!note) continue;
     byCitekey.set(note.citekey, note);
     if (note.itemKey) byItemKey.set(note.itemKey, note);
+    if (note.doi) byDoi.set(note.doi, note);
   }
   if (cache) {
     for (const key of [...cache.keys()]) if (!seen.has(key)) cache.delete(key);
@@ -96,11 +100,15 @@ export function buildIndex(files, { literatureFolder, cache = null }) {
     noteFor({ citekey, itemKey } = {}) {
       return (citekey && byCitekey.get(nfc(citekey))) || (itemKey && byItemKey.get(itemKey)) || null;
     },
+    noteForDoi(doi) {
+      const key = normDoi(doi);
+      return (key && byDoi.get(key)) || null;
+    },
     hasPath(path) {
       return paths.has(nfc(path).toLowerCase());
     },
     citedIn({ citekey, itemKey, doi } = {}) {
-      const own = this.noteFor({ citekey, itemKey })?.path;
+      const own = this.noteFor({ citekey, itemKey })?.path || this.noteForDoi(doi)?.path;
       const out = new Set();
       for (const p of (citekey && refsByCitekey.get(nfc(citekey))) || []) out.add(p);
       for (const p of (itemKey && refsByItemKey.get(itemKey)) || []) out.add(p);

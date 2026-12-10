@@ -109,3 +109,36 @@ test("refsSignature changes with the references and not with the text around the
   assert.equal(buildIndex([{ path: "a.md", text: "[[x]] [[y]]" }, { path: "b.md", text: "@z" }], lit).refsSignature(),
     buildIndex([{ path: "b.md", text: "@z" }, { path: "a.md", text: "[[y]] [[x]]" }], lit).refsSignature());
 });
+
+const doiLit = "---\ntitle: DOI paper\ncitekey: doipaper\ndoi: https://doi.org/10.5555/ABC.\nstatus: reading\n---\n## Summary\n\nD1.\n";
+
+test("a note is found by DOI, and noteFor does not change", () => {
+  const i = buildIndex([
+    { path: "lit/doipaper.md", text: doiLit },
+    { path: "x/cites.md", text: "Text doi:10.5555/abc and [[doipaper]]." },
+  ], { literatureFolder: "lit" });
+  const n = i.noteForDoi("10.5555/abc");
+  assert.equal(n.path, "lit/doipaper.md");
+  assert.equal(n.doi, "10.5555/abc");
+  assert.equal(n.status, "reading");
+  assert.equal(i.noteFor({ doi: "10.5555/abc" }), null);
+  assert.equal(i.noteForDoi("10.9999/other"), null);
+  assert.equal(i.noteForDoi(""), null);
+});
+
+test("citedIn with a DOI does not count the note itself, and keeps the other matches", () => {
+  const i = buildIndex([
+    { path: "lit/doipaper.md", text: doiLit },
+    { path: "x/cites.md", text: "Text doi:10.5555/abc." },
+  ], { literatureFolder: "lit" });
+  assert.deepEqual(i.citedIn({ doi: "10.5555/abc" }), ["x/cites.md"]);
+  assert.deepEqual(i.citedIn({ doi: "10.5555/abc", citekey: "doipaper" }), ["x/cites.md"]);
+});
+
+test("the DOI of a note survives a cached scan", () => {
+  const cache = new Map();
+  const files = [{ path: "lit/doipaper.md", text: doiLit, stamp: "s1" }];
+  buildIndex(files, { literatureFolder: "lit", cache });
+  const i = buildIndex([{ path: "lit/doipaper.md", text: null, stamp: "s1" }], { literatureFolder: "lit", cache });
+  assert.equal(i.noteForDoi("10.5555/abc").path, "lit/doipaper.md");
+});
