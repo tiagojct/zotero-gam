@@ -4,7 +4,7 @@ import { installFakeIO } from "./helpers/fake-io.mjs";
 
 installFakeIO();
 const { feedList, itemFields, feedItems, buildLibraryIndex, abstractFor, saveFeedItem,
-  markAllRead, addFeed, updateFeed, removeFeed, importOpml } = await import("../content/feeds.mjs");
+  markAllRead, markAllUnread, addFeed, updateFeed, removeFeed, importOpml } = await import("../content/feeds.mjs");
 
 function makeItem(id, { doi = "10.1/A", title = "Title", date = "2026", read = false, trash = false, regular = true, creators = [] } = {}) {
   const item = {
@@ -164,6 +164,16 @@ test("markAllRead saves each unread item once and updates the count once", async
   assert.equal(await markAllRead(s.Zotero, 2), 2);
   assert.equal(a.saves, 1);
   assert.equal(c.saves, 1);
+  assert.equal(b.saves, 0);
+  assert.equal(s.feedRef.counts, 1);
+});
+
+test("markAllUnread saves each read item once and updates the count once", async () => {
+  const a = makeItem(1, { read: true });
+  const b = makeItem(2, { read: false });
+  const s = makeZotero({ feed: [a, b] });
+  assert.equal(await markAllUnread(s.Zotero, 2), 1);
+  assert.equal(a.saves, 1);
   assert.equal(b.saves, 0);
   assert.equal(s.feedRef.counts, 1);
 });

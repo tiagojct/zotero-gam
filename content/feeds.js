@@ -7,6 +7,11 @@
   const io = window.arguments[0].wrappedJSObject || window.arguments[0];
   const { Gam, api } = io;
   const Zotero = Gam.Zotero;
+  const FILTERS = [
+    { id: "all", label: "All" },
+    { id: "unread", label: "Unread" },
+    { id: "read", label: "Read" },
+  ];
   const state = {
     feeds: [],
     feedID: null,
@@ -20,6 +25,12 @@
   };
   let root = null;
   let feedListBox = null;
+  let itemsPane = null;
+  let itemsHead = null;
+  let itemsListBox = null;
+  let markReadButton = null;
+  let markUnreadButton = null;
+  const filterButtons = new Map();
 
   function h(tag, text, className) {
     const element = document.createElementNS(NS, tag);
@@ -30,6 +41,10 @@
 
   function selectedFeed() {
     return state.feeds.find((feed) => feed.id === state.feedID) || null;
+  }
+
+  function visibleItems() {
+    return api.filterByRead(state.items, state.filter);
   }
 
   function buildWindow() {
@@ -46,9 +61,32 @@
     feedListBox.id = "gam-feed-list";
     feedsPane.append(feedListBox);
 
-    const itemsPane = h("div", null, "gam-pane gam-items-pane");
+    itemsPane = h("div", null, "gam-pane gam-items-pane");
     itemsPane.id = "gam-item-list";
-    itemsPane.append(h("div", "Select a feed", "gam-empty"));
+    itemsHead = h("div", null, "gam-pane-head");
+    const filters = h("div", null, "gam-filters");
+    for (const filter of FILTERS) {
+      const button = h("button", filter.label, "gam-filter");
+      button.type = "button";
+      button.setAttribute("data-filter", filter.id);
+      button.setAttribute("aria-pressed", "false");
+      button.addEventListener("click", () => {
+        state.filter = filter.id;
+        renderItems();
+      });
+      filterButtons.set(filter.id, button);
+      filters.append(button);
+    }
+    const actions = h("div", null, "gam-actions");
+    markReadButton = h("button", "Mark all read", "gam-action");
+    markReadButton.type = "button";
+    markReadButton.addEventListener("click", () => markAll(true));
+    markUnreadButton = h("button", "Mark all unread", "gam-action");
+    markUnreadButton.type = "button";
+    markUnreadButton.addEventListener("click", () => markAll(false));
+    actions.append(markReadButton, markUnreadButton);
+    itemsListBox = h("div", null, "gam-list");
+    itemsPane.append(itemsHead, filters, actions, itemsListBox);
 
     const preview = h("div", null, "gam-pane gam-preview");
     preview.id = "gam-preview";
@@ -87,16 +125,128 @@
     }
   }
 
-  function renderFeedSelection() {
+  function renderItems() {
     const feed = selectedFeed();
-    const itemsPane = document.getElementById("gam-item-list");
-    itemsPane.replaceChildren(h("div", feed ? `Items of ${feed.name}` : "Select a feed", "gam-empty"));
+    itemsHead.textContent = feed ? feed.name : "Select a feed";
+    const visible = visibleItems();
+    for (const filter of FILTERS) {
+      const button = filterButtons.get(filter.id);
+      button.classList.toggle("selected", state.filter === filter.id);
+      button.setAttribute("aria-pressed", String(state.filter === filter.id));
+    }
+    const hasUnread = state.items.some((item) => !item.isRead);
+    const hasRead = state.items.some((item) => item.isRead);
+    markReadButton.hidden = !hasUnread;
+    markUnreadButton.hidden = !hasRead;
+    if (!feed) {
+      itemsListBox.replaceChildren(h("div", "Select a feed", "gam-empty"));
+      return;
+    }
+    if (!visible.length) {
+      itemsListBox.replaceChildren(h("div", "No items in this filter.", "gam-empty"));
+      return;
+    }
+    itemsListBox.replaceChildren();
+    for (const item of visible) {
+      itemsListBox.append(itemRow(item));
+    }
+    if (!visible.some((item) => item.id === state.itemID)) {
+      state.itemID = null;
+      state.selectedItem = null;
+    }
   }
 
-  function selectFeed(id) {
-    state.feedID = id;
+  function itemRow(item) {
+    const fields = api.itemFields(item);
+    const row = h("div", null, "gam-item-row");
+    if (item.id === state.itemID) row.classList.add("selected");
+    if (!item.isRead) row.classList.add("unread");
+    row.tabIndex = 0;
+    row.setAttribute("role", "button");
+    row.setAttribute("aria-label", fields.title || "Untitled");
+
+    const dot = h("button", null, "gam-dot");
+    dot.type = "button";
+    dot.classList.add(item.isRead ? "read" : "unread");
+    dot.setAttribute("aria-label", item.isRead ? "Mark unread" : "Mark read");
+    dot.title = dot.getAttribute("aria-label");
+    dot.addEventListener("click", (event) => {
+      event.stopPropagation();
+      toggleRead(item);
+    });
+    row.append(dot);
+
+    const text = h("div", null, "gam-item-text");
+    text.append(h("div", fields.title || "(no title)", "gam-item-title"));
+    const meta = [fields.venue, fields.date].filter(Boolean).join(" · ");
+    if (meta) text.append(h("div", meta, "gam-item-meta"));
+    row.append(text);
+
+    const choose = () => selectItem(item);
+    row.addEventListener("click", choose);
+    row.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        choose();
+      }
+    });
+    return row;
+  }
+
+  function selectItem(item) {
+    state.itemID = item.id;
+    state.selectedItem = item;
+    renderItems();
+  }
+
+  async function toggleRead(item) {
+    try {
+      await item.toggleRead(!item.isRead);
+      await reload();
+    } catch (error) {
+      Zotero.logError(error);
+    }
+  }
+
+  async function markAll(read) {
+    const feed = selectedFeed();
+    if (!feed) return;
+    try {
+      if (read) await api.markAllRead(Zotero, feed.id);
+      else await api.markAllUnread(Zotero, feed.id);
+      await reload();
+    } catch (error) {
+      Zotero.logError(error);
+    }
+  }
+
+  async function loadItems() {
+    const feed = selectedFeed();
+    state.items = feed ? await api.feedItems(Zotero, feed.id) : [];
+    const visible = visibleItems();
+    if (!visible.some((item) => item.id === state.itemID)) {
+      state.itemID = visible[0]?.id ?? null;
+      state.selectedItem = visible[0] ?? null;
+    }
+    renderItems();
+  }
+
+  async function reload() {
+    state.feeds = await api.feedList(Zotero);
+    if (!state.feeds.some((feed) => feed.id === state.feedID)) {
+      const first = state.feeds.find((feed) => feed.unread > 0) || state.feeds[0];
+      state.feedID = first ? first.id : null;
+    }
     renderFeeds();
-    renderFeedSelection();
+    await loadItems();
+  }
+
+  async function selectFeed(id) {
+    state.feedID = id;
+    state.itemID = null;
+    state.selectedItem = null;
+    renderFeeds();
+    await loadItems();
   }
 
   async function load() {
@@ -105,7 +255,7 @@
     const first = state.feeds.find((feed) => feed.unread > 0) || state.feeds[0];
     state.feedID = first ? first.id : null;
     renderFeeds();
-    renderFeedSelection();
+    await loadItems();
   }
 
   window.addEventListener("load", () => {

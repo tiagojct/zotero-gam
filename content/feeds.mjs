@@ -181,21 +181,30 @@ export async function saveFeedItem(Gam, feedItem, { libraryIndex, note = false, 
   return { ok: true, created, item, identified, note: written ?? null, noteError, readError };
 }
 
+async function markAll(Zotero, libraryID, read) {
+  const items = (await feedItems(Zotero, libraryID)).filter((item) => !!item.isRead !== read);
+  if (!items.length) return 0;
+  await Zotero.DB.executeTransaction(async () => {
+    for (const item of items) {
+      item.isRead = read;
+      await item.save();
+    }
+  });
+  await Zotero.Feeds.get(libraryID).updateUnreadCount();
+  return items.length;
+}
+
 /**
  * Mark every unread item of the feed read in one transaction. Returns the number changed.
  * The unread count of the feed is updated once.
  */
 export async function markAllRead(Zotero, libraryID) {
-  const unread = (await feedItems(Zotero, libraryID)).filter((item) => !item.isRead);
-  if (!unread.length) return 0;
-  await Zotero.DB.executeTransaction(async () => {
-    for (const item of unread) {
-      item.isRead = true;
-      await item.save();
-    }
-  });
-  await Zotero.Feeds.get(libraryID).updateUnreadCount();
-  return unread.length;
+  return markAll(Zotero, libraryID, true);
+}
+
+/** Mark every read item of the feed unread, in one transaction. Returns the number changed. */
+export async function markAllUnread(Zotero, libraryID) {
+  return markAll(Zotero, libraryID, false);
 }
 
 /** Ask Zotero to fetch the feed now. */
