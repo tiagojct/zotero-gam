@@ -172,6 +172,15 @@
               "strict_min_version": "10.0"
             }
           }
+        },
+        {
+          "version": "1.0.0",
+          "update_link": "https://github.com/tiagojct/zotero-gam/releases/download/v1.0.0/gam-1.0.0.xpi",
+          "applications": {
+            "zotero": {
+              "strict_min_version": "10.0"
+            }
+          }
         }
       ]
     }

@@ -694,12 +694,15 @@
     const first = state.feeds.find((feed) => feed.unread > 0) || state.feeds[0];
     state.feedID = first ? first.id : null;
     renderFeeds();
+    // Build the library index before the first item render, so a saved item does not flash
+    // "Save and create note" and then show the Saved badge.
+    state.index = await api.buildLibraryIndex(Zotero);
     await loadItems();
-    await buildIndex();
   }
 
   window.addEventListener("load", () => {
     load().catch((error) => {
+      stopWindow();
       const rootBox = document.getElementById("gam-feeds-root");
       rootBox.replaceChildren(h("div", error?.message || String(error), "gam-empty"));
       Zotero.logError(error);

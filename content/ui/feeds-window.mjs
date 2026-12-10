@@ -7,7 +7,7 @@ import { notify } from "../notify.mjs";
 
 /** Open Zotero's own feed settings dialog. Returns its data, or null when cancelled. */
 export function feedSettings(Gam, feed) {
-  const main = Gam.Zotero.getMainWindow();
+  const main = Gam.feedWindow || Gam.Zotero.getMainWindow();
   const data = {};
   if (feed) {
     const live = Gam.Zotero.Feeds.get(feed.id);

@@ -13,6 +13,9 @@ A gam is a meeting of two whaling ships at sea to exchange news.
 - Create note: writes `<literature folder>/<citekey>.md`, or `<citekey>.md` at the vault root when the literature folder is empty, with the frontmatter that Sub-Sub uses, and adds a Zotero child note with an obsidian:// link.
 - Create notes for collection: for the items of a collection that have no note. It shows a list of the files and citekeys first and writes nothing until you select Create. Clear the box of a note to leave it out. The items are those that the item list shows, so "Show Items from Subcollections" counts.
 - Add Zotero link to note: for an item whose literature note is in the vault but has no child note with the obsidian:// link (for example a note that another tool wrote), adds that child note. It also sets the citekey of the note when the item has none and no other item uses it. It writes nothing in the vault.
+- Update note metadata: item menu > Update note metadata… shows each note and each changed frontmatter field (title, authors, year, venue, DOI) from Zotero. Nothing is written until you select Update. Only the frontmatter changes; the body, status, tags, unknown keys and file name stay. Each change goes to gam-notes.jsonl in the Zotero data folder.
+- Rename citation key: item menu > Rename citation key… asks for the new key and shows the note file, every vault file and the number of citations that change. On OK it saves the key, renames the note file, updates wikilinks, Pandoc citations and the child note link, and logs the changes. It never overwrites a file and refuses a key that is in use.
+- Health check: Tools > Health check… shows, without changing anything, the number of notes and Obsidian links, orphan notes (their Zotero item is gone), missing note files, keys that two items share, notes whose key is not in the library, and feeds whose last refresh failed. An orphan note can be opened from the list.
 - Citation keys: gam gives keys in the form jacinto2026, jacinto2026a (the rule of zotero-local-mcp). It never changes a key that exists.
   - Tools > Citation keys…: for the library selected in the left pane. It lists the items without a key with the proposed keys, and the problems: a key that two items share (case ignored), and an item with one key in the field and another in Extra. Nothing is written until you select Assign. gam does not fix the problems.
   - Give new items a citation key (setting, off by default): a new item gets a key 2 seconds after it is added, when it has a year and a creator or a title. An item made with New Item is empty at first, so it gets no automatic key: use Citation keys… when its fields are filled in. When more than 20 items arrive at once (for example, a first sync), gam gives no keys and says so.
@@ -34,12 +37,12 @@ A gam is a meeting of two whaling ships at sea to exchange news.
   - Item menu > Find PDF in OpenAlex: for the selected items with a DOI and no PDF or EPUB. It tries the open PDF links of OpenAlex. With an OpenAlex API key, it then tries the copy of the PDF that OpenAlex keeps. Each copy uses $0.01 of the daily OpenAlex budget (a free key gives about 100 a day). Zotero downloads each file and names it. Items without a DOI are not looked up. While it runs, the window of Find Full Text shows each item with its result; Cancel stops it before the next item.
   - The key is optional. gam keeps it encrypted in Zotero's login store, not in the settings, and sends it to OpenAlex only in a request header.
 - Import folder (setting, off by default): adds the PDF and EPUB files of a folder to My Library, and moves each file to another folder after it. See Preferences.
-- Context menu of items: Open note in Obsidian, Create note, Add Zotero link to note, Assign citation keys…, Clean…, Find PDF in OpenAlex, Copy [[citekey]], Copy [@citekey] (a Pandoc citation; a key with characters that Pandoc would cut short is written as `[@{key}]`).
+- Context menu of items: Open note in Obsidian, Create note, Update note metadata…, Rename citation key…, Add Zotero link to note, Assign citation keys…, Clean…, Find PDF in OpenAlex, Copy [[citekey]], Copy [@citekey] (a Pandoc citation; a key with characters that Pandoc would cut short is written as `[@{key}]`).
 - Context menu of collections: Create notes for collection.
-- Tools menu: Feeds…, Citation keys…, Clean library…, Refresh gam index.
+- Tools menu: Feeds…, Health check…, Citation keys…, Clean library…, Refresh gam index.
 - Selection endpoint: `GET http://127.0.0.1:23119/gam/selection` gives the items selected in the Zotero window (or the paper open in the reader), with key, library, type, title, citekey and DOI, and the selected collection. zotero-local-mcp reads it for get_selected_items. It reads only. It refuses requests from web pages (an Origin header) and from browsers.
 
-The plugin never changes or overwrites an existing vault file.
+The plugin never changes or overwrites an existing vault file, except through Update note metadata and Rename citation key. Both show every change first, never touch the note body, and log each write in gam-notes.jsonl in the Zotero data folder.
 
 ## Install
 
@@ -78,6 +81,7 @@ Zotero Settings > gam:
 - The terms file is a text file with one term in each line, with its exact case (for example `Delphi`). "#" starts a comment, and "en:" or "pt:" before a term limits it to one language. A term of the file wins over a term of gam that differs only in case. gam only reads it.
 - The import folder: while Zotero is open, gam reads it each 30 seconds (not its subfolders) and adds a file to My Library when the file did not change between two reads. Zotero looks up the parent item and gives the name, as its own settings say. Then gam moves the file to the other folder; it never deletes or overwrites one. A file with the same content as one in the library (not in the trash) is only moved. gam compares with the files of My Library that are on this computer. A file that is linked in Zotero stays. A file that cannot be imported stays, with one notice. A change of one of the two folders turns the import off: turn it on again. The folder cannot be the home folder, in the vault or in the Zotero data folder. Use one computer for a folder that syncs (for example in iCloud Drive), or both can import the same file.
 - Clean library keeps two files in the Zotero data folder: gam-ignored.json (the ignored rows) and gam-clean.jsonl (each change, with the old and the new value).
+- Update note metadata and Rename citation key append to gam-notes.jsonl in the Zotero data folder: date, note path, field or reference, old value and new value.
 
 ## Development
 

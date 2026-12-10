@@ -8,7 +8,9 @@ import { libraryCitekeys } from "./keys.mjs";
 export async function collectHealth(Gam) {
   const Zotero = Gam.Zotero;
   const itemKeys = new Set();
-  const libraries = Zotero.Libraries.getAll().filter((lib) => lib.libraryType === "user" || lib.libraryType === "group");
+  const allLibraries = Zotero.Libraries.getAll?.()
+    || [Zotero.Libraries.get(Zotero.Libraries.userLibraryID)];
+  const libraries = allLibraries.filter((lib) => lib.libraryType === "user" || lib.libraryType === "group");
   for (const library of libraries) {
     const items = await Zotero.Items.getAll(library.id, true, false);
     for (const item of items) {
