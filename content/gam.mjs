@@ -276,9 +276,31 @@ export const Gam = {
     logged.clear();
   },
 
+  /** The Feeds button in the Zotero title bar, next to the sync button. */
+  addFeedsButton(win) {
+    const doc = win.document;
+    if (doc.getElementById("gam-tb-feeds")) return;
+    const bar = doc.getElementById("zotero-tabs-toolbar") || doc.getElementById("zotero-pq-buttons");
+    if (!bar) return;
+    const button = doc.createXULElement("toolbarbutton");
+    button.id = "gam-tb-feeds";
+    button.className = "zotero-tb-button";
+    button.setAttribute("tooltiptext", "Feeds");
+    button.setAttribute("aria-label", "Feeds");
+    button.setAttribute("tabindex", "0");
+    button.setAttribute("image", this.rootURI + "content/icons/gam-color.svg");
+    button.style.width = "16px";
+    button.style.height = "16px";
+    button.addEventListener("command", () => this.actions.openFeeds?.());
+    const sync = doc.getElementById("zotero-tb-sync");
+    if (sync && sync.parentNode === bar) bar.insertBefore(button, sync);
+    else bar.append(button);
+  },
+
   onMainWindowLoad(win) {
     if (focusHandlers.has(win)) return;
     win.MozXULElement.insertFTLIfNeeded("gam.ftl");
+    this.addFeedsButton(win);
     const handler = () => this.refresh().catch((e) => Zotero.logError(e));
     win.addEventListener("focus", handler);
     focusHandlers.set(win, handler);
@@ -288,6 +310,7 @@ export const Gam = {
     const handler = focusHandlers.get(win);
     if (handler) win.removeEventListener("focus", handler);
     focusHandlers.delete(win);
+    win.document.getElementById("gam-tb-feeds")?.remove();
     win.document.querySelector('[href="gam.ftl"]')?.remove();
   },
 

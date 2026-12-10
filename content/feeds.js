@@ -259,23 +259,21 @@
     if (failed) api.notify(`${failed} feed${failed === 1 ? "" : "s"} could not be refreshed.`, false);
   }
 
-  function pickFile(mode, title, filterName, filter, defaultName) {
-    const Ci = Components.interfaces;
-    const picker = Components.classes["@mozilla.org/filepicker;1"].createInstance(Ci.nsIFilePicker);
-    picker.init(window, title, mode);
+  async function pickFile(kind, title, filterName, filter, defaultName) {
+    const { FilePicker } = ChromeUtils.importESModule("chrome://zotero/content/modules/filePicker.mjs");
+    const picker = new FilePicker();
+    picker.init(window, title, kind === "save" ? picker.modeSave : picker.modeOpen);
     if (filterName) picker.appendFilter(filterName, filter);
     if (defaultName) picker.defaultString = defaultName;
-    return new Promise((resolve) => {
-      picker.open((result) => resolve(result === Ci.nsIFilePicker.returnOK ? picker.file : null));
-    });
+    const result = await picker.show();
+    return result === picker.returnOK || result === picker.returnReplace ? picker.file : null;
   }
 
   async function importOpmlCommand() {
-    const Ci = Components.interfaces;
-    const file = await pickFile(Ci.nsIFilePicker.modeOpen, "Import OPML", "OPML", "*.opml;*.xml");
-    if (!file) return;
     try {
-      const text = await IOUtils.readUTF8(file.path);
+      const file = await pickFile("open", "Import OPML", "OPML", "*.opml; *.xml");
+      if (!file) return;
+      const text = await Zotero.File.getContentsAsync(file);
       const before = state.feeds.length;
       const ok = await api.importOpml(Zotero, text);
       if (!ok) {
@@ -292,13 +290,11 @@
   }
 
   async function exportOpmlCommand() {
-    const Ci = Components.interfaces;
-    const file = await pickFile(Ci.nsIFilePicker.modeSave, "Export OPML", "OPML", "*.opml", "feeds.opml");
-    if (!file) return;
-    if (file.exists() && !Services.prompt.confirm(window, "Replace file", `${file.path} exists. Replace it?`)) return;
     try {
-      await IOUtils.writeUTF8(file.path, api.opml(state.feeds));
-      api.notify(`Feeds exported to ${file.path}`, true);
+      const file = await pickFile("save", "Export OPML", "OPML", "*.opml", "feeds.opml");
+      if (!file) return;
+      await Zotero.File.putContentsAsync(file, api.opml(state.feeds));
+      api.notify(`Feeds exported to ${file}`, true);
     } catch (error) {
       api.notify(error?.message || String(error), false);
       Zotero.logError(error);
