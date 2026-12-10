@@ -48,3 +48,15 @@ html, body { margin: 0; padding: 0; height: 100%; }
 .gam-abstract { margin-top: 4px; }
 .gam-preview-label { font-weight: 600; margin-bottom: 4px; }
 .gam-preview-abstract { max-height: 42vh; overflow-y: auto; line-height: 1.5; padding-inline-end: 6px; }
+.gam-preview-state { display: flex; align-items: center; gap: 10px; margin: 2px 0 8px; flex-wrap: wrap; }
+.gam-saved { flex: none; padding: 0 7px; border-radius: 999px; font-size: 0.82em;
+  color: light-dark(#1b5e20, #81c784);
+  background: color-mix(in srgb, light-dark(#1b5e20, #81c784) 16%, transparent); }
+.gam-item-row .gam-saved { margin-inline-start: auto; margin-top: 2px; }
+.gam-note-line { opacity: 0.8; }
+.gam-preview-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.gam-primary, .gam-secondary { padding: 5px 10px; border-radius: 6px; font: inherit; cursor: default; }
+.gam-primary { border: 1px solid AccentColor; background: AccentColor; color: AccentColorText; }
+.gam-secondary { border: 1px solid color-mix(in srgb, currentColor 22%, transparent); background: transparent; color: inherit; }
+.gam-primary:hover, .gam-secondary:hover { filter: brightness(1.05); }
+.gam-note-reason { opacity: 0.7; margin-bottom: 8px; }

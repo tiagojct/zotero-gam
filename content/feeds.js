@@ -22,6 +22,8 @@
     selectedItem: null,
     abstractCache: new Map(),
     abstractToken: 0,
+    notifierID: null,
+    timer: null,
   };
   let root = null;
   let feedListBox = null;
@@ -40,12 +42,33 @@
     return element;
   }
 
+  function run(action) {
+    Promise.resolve().then(action).catch((error) => Zotero.logError(error));
+  }
+
   function selectedFeed() {
     return state.feeds.find((feed) => feed.id === state.feedID) || null;
   }
 
   function visibleItems() {
     return api.filterByRead(state.items, state.filter);
+  }
+
+  function savedIDFor(fields) {
+    return state.index ? state.index.find(fields) : null;
+  }
+
+  function savedItemFor(fields) {
+    const id = savedIDFor(fields);
+    return id == null ? null : Zotero.Items.get(id) || null;
+  }
+
+  function noteForItem(fields, savedItem) {
+    const index = Gam.state.index;
+    if (!index) return null;
+    return index.noteForDoi(fields.doi)
+      || (savedItem ? index.noteFor(Gam.itemInfo(savedItem)) : null)
+      || null;
   }
 
   function buildWindow() {
@@ -82,10 +105,10 @@
     const actions = h("div", null, "gam-actions");
     markReadButton = h("button", "Mark all read", "gam-action");
     markReadButton.type = "button";
-    markReadButton.addEventListener("click", () => markAll(true));
+    markReadButton.addEventListener("click", () => run(() => markAll(true)));
     markUnreadButton = h("button", "Mark all unread", "gam-action");
     markUnreadButton.type = "button";
-    markUnreadButton.addEventListener("click", () => markAll(false));
+    markUnreadButton.addEventListener("click", () => run(() => markAll(false)));
     actions.append(markReadButton, markUnreadButton);
     itemsListBox = h("div", null, "gam-list");
     itemsPane.append(itemsHead, filters, actions, itemsListBox);
@@ -122,7 +145,7 @@
         mark.title = feed.error;
         row.append(mark);
       }
-      row.addEventListener("click", () => selectFeed(feed.id));
+      row.addEventListener("click", () => run(() => selectFeed(feed.id)));
       feedListBox.append(row);
     }
   }
@@ -174,7 +197,7 @@
     dot.title = dot.getAttribute("aria-label");
     dot.addEventListener("click", (event) => {
       event.stopPropagation();
-      toggleRead(item);
+      run(() => toggleRead(item));
     });
     row.append(dot);
 
@@ -183,6 +206,7 @@
     const meta = [fields.venue, fields.date].filter(Boolean).join(" · ");
     if (meta) text.append(h("div", meta, "gam-item-meta"));
     row.append(text);
+    if (savedIDFor(fields) != null) row.append(h("span", "Saved", "gam-saved"));
 
     const choose = () => selectItem(item);
     row.addEventListener("click", choose);
@@ -223,6 +247,14 @@
     box.append(h("div", entry.text, "gam-preview-abstract"));
   }
 
+  function actionButton(spec, item, primary) {
+    if (!spec) return null;
+    const button = h("button", spec.label, primary ? "gam-primary" : "gam-secondary");
+    button.type = "button";
+    button.addEventListener("click", () => run(() => runAction(spec.action, item)));
+    return button;
+  }
+
   function renderPreview(item) {
     const token = ++state.abstractToken;
     previewPane.replaceChildren();
@@ -231,6 +263,12 @@
       return;
     }
     const fields = api.itemFields(item);
+    const savedID = savedIDFor(fields);
+    const saved = savedID != null;
+    const savedItem = saved ? Zotero.Items.get(savedID) || null : null;
+    const note = noteForItem(fields, savedItem);
+    const buttons = api.saveButtons({ saved, hasNote: !!note, vaultReady: !!Gam.state.index });
+
     previewPane.append(h("div", fields.title || "(no title)", "gam-preview-title"));
     if (fields.authors.length) previewPane.append(h("div", fields.authors.join("; "), "gam-preview-authors"));
     const meta = [fields.venue, fields.date].filter(Boolean).join(" · ");
@@ -239,6 +277,23 @@
     if (fields.doi) links.append(previewLink(`https://doi.org/${encodeURI(fields.doi)}`, `doi:${fields.doi}`));
     if (/^https?:\/\//i.test(fields.url)) links.append(previewLink(fields.url, "Source"));
     if (links.childNodes.length) previewPane.append(links);
+
+    const stateBox = h("div", null, "gam-preview-state");
+    if (saved) {
+      const badge = h("span", "Saved", "gam-saved");
+      badge.title = "This item is in My Library.";
+      stateBox.append(badge);
+    }
+    if (note) stateBox.append(h("div", `Note: ${note.status || "no status"}`, "gam-note-line"));
+    if (stateBox.childNodes.length) previewPane.append(stateBox);
+
+    const actions = h("div", null, "gam-preview-actions");
+    const primary = actionButton(buttons.primary, item, true);
+    const secondary = actionButton(buttons.secondary, item, false);
+    if (primary) actions.append(primary);
+    if (secondary) actions.append(secondary);
+    if (actions.childNodes.length) previewPane.append(actions);
+    if (buttons.noteReason) previewPane.append(h("div", buttons.noteReason, "gam-note-reason"));
 
     const box = h("div", null, "gam-abstract");
     previewPane.append(box);
@@ -260,25 +315,48 @@
     });
   }
 
-  async function toggleRead(item) {
-    try {
-      await item.toggleRead(!item.isRead);
-      await reload();
-    } catch (error) {
-      Zotero.logError(error);
+  async function runAction(action, item) {
+    const fields = api.itemFields(item);
+    if (action === "open-note" || action === "open-item") {
+      const savedItem = savedItemFor(fields);
+      if (action === "open-note") {
+        const note = noteForItem(fields, savedItem);
+        if (note) api.openNote(note.path);
+      } else if (savedItem) {
+        const main = Zotero.getMainWindow();
+        main.ZoteroPane.selectItem(savedItem.id);
+        main.focus();
+      }
+      return;
     }
+    const result = await api.saveFeedItem(Gam, item, { libraryIndex: state.index, note: action !== "save" });
+    if (!result.ok) {
+      api.notify(`Could not save: ${result.error}`, false);
+      return;
+    }
+    const lines = [];
+    if (result.created) lines.push(`Saved to My Library: ${fields.title || "item"}`);
+    if (result.note?.path) lines.push(`Note created: ${result.note.path}`);
+    if (result.note?.openError) lines.push(result.note.openError);
+    if (!result.created && !result.note?.path) lines.push(`Already in My Library: ${fields.title || "item"}`);
+    if (result.identified === false) lines.push("Saved, but gam could not identify the new item in My Library.");
+    if (result.noteError) lines.push(result.noteError);
+    if (result.readError) lines.push(result.readError);
+    api.notify(lines.join("\n"), true);
+    await refreshAll();
+  }
+
+  async function toggleRead(item) {
+    await item.toggleRead(!item.isRead);
+    await refreshAll();
   }
 
   async function markAll(read) {
     const feed = selectedFeed();
     if (!feed) return;
-    try {
-      if (read) await api.markAllRead(Zotero, feed.id);
-      else await api.markAllUnread(Zotero, feed.id);
-      await reload();
-    } catch (error) {
-      Zotero.logError(error);
-    }
+    if (read) await api.markAllRead(Zotero, feed.id);
+    else await api.markAllUnread(Zotero, feed.id);
+    await refreshAll();
   }
 
   async function loadItems() {
@@ -286,8 +364,10 @@
     state.items = feed ? await api.feedItems(Zotero, feed.id) : [];
     const visible = visibleItems();
     if (!visible.some((item) => item.id === state.itemID)) {
-      state.itemID = visible[0]?.id ?? null;
-      state.selectedItem = visible[0] ?? null;
+      const hadSelection = state.itemID != null;
+      const next = hadSelection ? null : visible[0] || null;
+      state.itemID = next ? next.id : null;
+      state.selectedItem = next;
     }
     renderItems();
     renderPreview(state.selectedItem);
@@ -303,6 +383,17 @@
     await loadItems();
   }
 
+  async function buildIndex() {
+    state.index = await api.buildLibraryIndex(Zotero);
+    renderItems();
+    renderPreview(state.selectedItem);
+  }
+
+  async function refreshAll() {
+    await reload();
+    await buildIndex();
+  }
+
   async function selectFeed(id) {
     state.feedID = id;
     state.itemID = null;
@@ -311,21 +402,42 @@
     await loadItems();
   }
 
-  async function run(action) {
-    try {
-      await action();
-    } catch (error) {
-      Zotero.logError(error);
+  function scheduleRefresh() {
+    clearTimeout(state.timer);
+    state.timer = setTimeout(() => {
+      state.timer = null;
+      refreshAll().catch((error) => Zotero.logError(error));
+    }, 1000);
+  }
+
+  function startNotifier() {
+    state.notifierID = Zotero.Notifier.registerObserver({
+      notify: scheduleRefresh,
+    }, ["item", "feed"], "gam-feeds");
+  }
+
+  function stopNotifier() {
+    clearTimeout(state.timer);
+    state.timer = null;
+    if (state.notifierID) {
+      try {
+        Zotero.Notifier.unregisterObserver(state.notifierID);
+      } catch (error) {
+        Zotero.logError(error);
+      }
+      state.notifierID = null;
     }
   }
 
   async function load() {
     buildWindow();
+    startNotifier();
     state.feeds = await api.feedList(Zotero);
     const first = state.feeds.find((feed) => feed.unread > 0) || state.feeds[0];
     state.feedID = first ? first.id : null;
     renderFeeds();
     await loadItems();
+    await buildIndex();
   }
 
   window.addEventListener("load", () => {
@@ -335,4 +447,5 @@
       Zotero.logError(error);
     });
   });
+  window.addEventListener("unload", stopNotifier, { once: true });
 })();

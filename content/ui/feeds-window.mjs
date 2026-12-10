@@ -3,6 +3,7 @@
 import * as adapter from "../feeds.mjs";
 import { normDoi, filterByRead, unreadTotal, opml, saveButtons } from "../lib/feeds.mjs";
 import { openInObsidian } from "./common.mjs";
+import { notify } from "../notify.mjs";
 
 /** Open Zotero's own feed settings dialog. Returns its data, or null when cancelled. */
 export function feedSettings(Gam, feed) {
@@ -28,6 +29,7 @@ function makeApi(Gam) {
     unreadTotal,
     opml,
     saveButtons,
+    notify: (text, ok) => notify(Gam.Zotero, text, ok),
     openNote: (path) => openInObsidian(Gam, path),
     feedSettings: (feed) => feedSettings(Gam, feed),
   };
