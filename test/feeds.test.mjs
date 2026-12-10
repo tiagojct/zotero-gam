@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  normDoi, normTitle, yearOfDate, makeLibraryIndex, filterByRead, unreadTotal,
+  normDoi, normTitle, yearOfDate, displayDate, makeLibraryIndex, filterByRead, unreadTotal,
   abstractFromInverted, cleanHtml, tidyAbstract, feedAbstractUseful, saveButtons, opml,
 } from "../content/lib/feeds.mjs";
 
@@ -20,6 +20,13 @@ test("yearOfDate takes the first four-digit year", () => {
   assert.equal(yearOfDate("2026-12-09 2026-12-09 00:00:00"), "2026");
   assert.equal(yearOfDate("n.d."), "");
   assert.equal(yearOfDate(""), "");
+});
+
+test("displayDate keeps the calendar day and drops the time", () => {
+  assert.equal(displayDate("2026-12-10 00:00:00"), "2026-12-10");
+  assert.equal(displayDate("2026-12-10 2026-12-10 00:00:00"), "2026-12-10");
+  assert.equal(displayDate("2026-12"), "2026-12");
+  assert.equal(displayDate(""), "");
 });
 
 test("the library index matches by DOI, or by title and year only without a DOI", () => {

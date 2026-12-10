@@ -1,7 +1,7 @@
 // The Feeds window: opening it, the API object it calls, and Zotero's feed settings dialog.
 
 import * as adapter from "../feeds.mjs";
-import { normDoi, filterByRead, unreadTotal, opml, saveButtons } from "../lib/feeds.mjs";
+import { normDoi, displayDate, filterByRead, unreadTotal, opml, saveButtons } from "../lib/feeds.mjs";
 import { openInObsidian } from "./common.mjs";
 import { notify } from "../notify.mjs";
 
@@ -25,6 +25,7 @@ function makeApi(Gam) {
   return {
     ...adapter,
     normDoi,
+    displayDate,
     filterByRead,
     unreadTotal,
     opml,

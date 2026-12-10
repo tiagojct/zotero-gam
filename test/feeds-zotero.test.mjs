@@ -124,6 +124,16 @@ test("saveFeedItem does not translate an item already in the library, and marks 
   assert.deepEqual(noteCalls, [10]);
 });
 
+test("a locked Zotero translate is a failure, not a save", async () => {
+  const s = makeZotero();
+  const feedItem = makeItem(1);
+  feedItem.translate = async () => undefined;
+  const r = await saveFeedItem({ Zotero: s.Zotero }, feedItem, { libraryIndex: await buildLibraryIndex(s.Zotero) });
+  assert.equal(r.ok, false);
+  assert.match(r.error, /locked/i);
+  assert.deepEqual(feedItem.reads, []);
+});
+
 test("saveFeedItem marks a failed translate as an error and leaves the item unread", async () => {
   const s = makeZotero();
   const feedItem = makeItem(1);
@@ -143,7 +153,7 @@ test("a second save of the same feed item while one runs is refused", async () =
   feedItem.translate = async () => {
     translations += 1;
     if (translations === 1) await gate;
-    return null;
+    return { title: "summary only" };
   };
   const ix = await buildLibraryIndex(s.Zotero);
   const first = saveFeedItem({ Zotero: s.Zotero }, feedItem, { libraryIndex: ix });

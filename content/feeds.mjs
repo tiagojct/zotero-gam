@@ -163,6 +163,9 @@ async function saveFeedItemOnce(Gam, feedItem, { libraryIndex, note = false, not
     } catch (error) {
       return { ok: false, error: message(error) };
     }
+    if (result == null) {
+      return { ok: false, error: "Zotero is locked or did not save the item. Nothing was saved." };
+    }
     created = true;
     if (isZoteroItem(result)) {
       item = result;

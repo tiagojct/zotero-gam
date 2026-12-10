@@ -41,6 +41,13 @@ export function yearOfDate(value) {
   return found ? found[0] : "";
 }
 
+/** A date field for the window: the calendar day, without the time Zotero stores after it. */
+export function displayDate(value) {
+  const text = String(value ?? "").trim();
+  const found = text.match(/^(\d{4}-\d{2}-\d{2})\b/);
+  return found ? found[1] : text;
+}
+
 /**
  * items: [{id, doi, title, date}] of My Library.
  * Returns {size, find({doi,title,date})}: a DOI match when the query has a DOI (an unknown DOI
