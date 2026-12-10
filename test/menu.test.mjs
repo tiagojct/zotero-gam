@@ -18,6 +18,7 @@ function setup(citekey = "cai2026") {
   const Gam = {
     Zotero, id: "gam@x", cleanups: [],
     state: { index: {}, links: new Map() },
+    prefs: { vaultName: () => "" },
     itemInfo: () => ({ citekey, itemKey: "K", doi: "" }),
   };
   registerMenus(Gam);
@@ -77,6 +78,16 @@ test("the Tools menu has Citation keys", () => {
   const s = setup();
   assert.ok(s.find("gam-tools", "gam-menu-keys-library"));
   assert.equal(s.menus["gam-tools"].target, "main/menubar/tools");
+});
+
+test("Update note metadata shows for a regular item with a literature note", () => {
+  const s = setup();
+  s.Gam.state.index = { noteFor: () => ({ path: "lit/cai2026.md", status: "read" }) };
+  const entry = s.find("gam-item", "gam-menu-update-note");
+  const paper = { isRegularItem: () => true };
+  assert.equal(visible(entry, { items: [paper] }), true);
+  s.Gam.state.index = null;
+  assert.equal(visible(entry, { items: [paper] }), false);
 });
 
 test("the Tools menu opens the feeds window", () => {

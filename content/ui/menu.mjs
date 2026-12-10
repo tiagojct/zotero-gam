@@ -7,6 +7,8 @@ import { confirmNotes, confirmKeys } from "./preview-dialog.mjs";
 import { assignKeys } from "../keys.mjs";
 import { canClean, isOrphan } from "../clean.mjs";
 import { canFind } from "../find-pdf.mjs";
+import { updateNotes } from "../update-note.mjs";
+import { confirmUpdates } from "./update-dialog.mjs";
 
 export function registerMenus(Gam) {
   const Zotero = Gam.Zotero;
@@ -79,6 +81,19 @@ export function registerMenus(Gam) {
         onCommand: (ev, ctx) => {
           const items = (ctx.items || []).filter((i) => i.isRegularItem() && canChange(i) && noteState(Gam, i).kind !== "note");
           createNotes(Gam, items).catch((e) => Zotero.logError(e));
+        },
+      },
+      {
+        menuType: "menuitem",
+        l10nID: "gam-menu-update-note",
+        onShowing: (ev, ctx) => {
+          const items = (ctx.items || []).filter((i) => i.isRegularItem() && noteState(Gam, i).kind === "note");
+          ctx.setVisible(items.length > 0);
+        },
+        onCommand: (ev, ctx) => {
+          const items = (ctx.items || []).filter((i) => i.isRegularItem() && noteState(Gam, i).kind === "note");
+          updateNotes(Gam, items, { confirm: (rows) => confirmUpdates(Gam, { rows }) })
+            .catch((e) => report(e));
         },
       },
       {

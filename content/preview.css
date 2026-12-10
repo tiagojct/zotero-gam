@@ -17,6 +17,12 @@
   border-radius: 6px; background: color-mix(in srgb, #b97800 14%, transparent); }
 .gam-problems-title { font-weight: 600; }
 .gam-problem { overflow-wrap: anywhere; line-height: 1.35; }
+.gam-update-list { height: 440px; }
+.gam-update-row { align-items: flex-start; }
+.gam-change { font-family: ui-monospace, Menlo, monospace; font-size: 0.9em; line-height: 1.5; overflow-wrap: anywhere; }
+.gam-change-key { font-weight: 600; }
+.gam-change-old { opacity: 0.65; text-decoration: line-through; }
+.gam-update-error { color: #b3261e; line-height: 1.4; overflow-wrap: anywhere; }
 
 /* The window "Clean library". */
 .gam-scroll { height: 480px; overflow-y: auto; padding: 4px; scroll-padding-block-start: 3em;
