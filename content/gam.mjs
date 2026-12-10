@@ -288,7 +288,7 @@ export const Gam = {
     button.setAttribute("tooltiptext", "Feeds");
     button.setAttribute("aria-label", "Feeds");
     button.setAttribute("tabindex", "0");
-    button.setAttribute("image", this.rootURI + "content/icons/gam-color.svg");
+    button.setAttribute("image", this.rootURI + "content/icons/gam-16-light.svg");
     button.style.width = "16px";
     button.style.height = "16px";
     button.addEventListener("command", () => this.actions.openFeeds?.());
