@@ -24,6 +24,7 @@
     abstractToken: 0,
     notifierID: null,
     timer: null,
+    busy: false,
   };
   let root = null;
   let feedListBox = null;
@@ -33,6 +34,10 @@
   let previewPane = null;
   let markReadButton = null;
   let markUnreadButton = null;
+  let editButton = null;
+  let removeButton = null;
+  let refreshOneButton = null;
+  const toolbarButtons = [];
   const filterButtons = new Map();
 
   function h(tag, text, className) {
@@ -75,6 +80,28 @@
     root = document.getElementById("gam-feeds-root");
     const app = h("div", null, "gam-feeds");
     app.append(h("div", "Feeds", "gam-title"));
+
+    const toolbar = h("div", null, "gam-toolbar");
+    const tool = (label, action) => {
+      const button = h("button", label, "gam-tool");
+      button.type = "button";
+      button.addEventListener("click", () => run(action));
+      toolbarButtons.push(button);
+      toolbar.append(button);
+      return button;
+    };
+    tool("Add feed…", () => addFeedCommand());
+    tool("Import OPML…", () => importOpmlCommand());
+    tool("Export OPML…", () => exportOpmlCommand());
+    tool("Refresh all", () => refreshFeeds(state.feeds));
+    refreshOneButton = tool("Refresh", () => {
+      const feed = selectedFeed();
+      return feed ? refreshFeeds([feed]) : null;
+    });
+    editButton = tool("Edit feed…", () => editFeedCommand());
+    removeButton = tool("Remove feed…", () => removeFeedCommand());
+    app.append(toolbar);
+
     const columns = h("div", null, "gam-columns");
 
     const feedsPane = h("div", null, "gam-pane gam-feeds-pane");
@@ -122,13 +149,29 @@
     root.append(app);
   }
 
+  function updateToolbar() {
+    const hasFeed = !!selectedFeed();
+    for (const button of toolbarButtons) button.disabled = state.busy;
+    if (!state.busy) {
+      editButton.disabled = !hasFeed;
+      removeButton.disabled = !hasFeed;
+      refreshOneButton.disabled = !hasFeed;
+    }
+  }
+
+  function setBusy(busy) {
+    state.busy = busy;
+    updateToolbar();
+  }
+
   function renderFeeds() {
     feedListBox.replaceChildren();
     const total = api.unreadTotal(state.feeds);
     const head = document.getElementById("gam-feeds-total");
     head.textContent = total ? `Feeds (${total} unread)` : "Feeds";
+    updateToolbar();
     if (!state.feeds.length) {
-      feedListBox.append(h("div", "No feeds yet.", "gam-empty"));
+      feedListBox.append(h("div", "No feeds yet. Add a feed…", "gam-empty"));
       return;
     }
     for (const feed of state.feeds) {
@@ -147,6 +190,115 @@
       }
       row.addEventListener("click", () => run(() => selectFeed(feed.id)));
       feedListBox.append(row);
+    }
+  }
+
+  async function addFeedCommand() {
+    const data = api.feedSettings(null);
+    if (!data) return;
+    try {
+      const feed = await api.addFeed(Zotero, data);
+      await refreshAll();
+      const added = state.feeds.find((row) => row.url === data.url) || state.feeds.find((row) => row.id === feed.id);
+      if (added) await selectFeed(added.id);
+    } catch (error) {
+      api.notify(error?.message || String(error), false);
+      Zotero.logError(error);
+    }
+  }
+
+  async function editFeedCommand() {
+    const feed = selectedFeed();
+    if (!feed) return;
+    const data = api.feedSettings(feed);
+    if (!data) return;
+    try {
+      await api.updateFeed(Zotero, Zotero.Feeds.get(feed.id), data);
+      await refreshAll();
+    } catch (error) {
+      api.notify(error?.message || String(error), false);
+      Zotero.logError(error);
+    }
+  }
+
+  async function removeFeedCommand() {
+    const feed = selectedFeed();
+    if (!feed) return;
+    const count = (await api.feedItems(Zotero, feed.id)).length;
+    const question = `Remove ${feed.name} and its ${count} item${count === 1 ? "" : "s"} from Zotero?`;
+    if (!Services.prompt.confirm(window, "Remove feed", question)) return;
+    try {
+      await api.removeFeed(Zotero.Feeds.get(feed.id));
+      await refreshAll();
+    } catch (error) {
+      api.notify(error?.message || String(error), false);
+      Zotero.logError(error);
+    }
+  }
+
+  async function refreshFeeds(feeds) {
+    if (!feeds.length || state.busy) return;
+    setBusy(true);
+    let failed = 0;
+    for (const feed of feeds) {
+      try {
+        await api.refreshFeed(Zotero.Feeds.get(feed.id));
+      } catch (error) {
+        failed += 1;
+        Zotero.logError(error);
+      }
+    }
+    try {
+      await refreshAll();
+    } finally {
+      setBusy(false);
+    }
+    if (failed) api.notify(`${failed} feed${failed === 1 ? "" : "s"} could not be refreshed.`, false);
+  }
+
+  function pickFile(mode, title, filterName, filter, defaultName) {
+    const Ci = Components.interfaces;
+    const picker = Components.classes["@mozilla.org/filepicker;1"].createInstance(Ci.nsIFilePicker);
+    picker.init(window, title, mode);
+    if (filterName) picker.appendFilter(filterName, filter);
+    if (defaultName) picker.defaultString = defaultName;
+    return new Promise((resolve) => {
+      picker.open((result) => resolve(result === Ci.nsIFilePicker.returnOK ? picker.file : null));
+    });
+  }
+
+  async function importOpmlCommand() {
+    const Ci = Components.interfaces;
+    const file = await pickFile(Ci.nsIFilePicker.modeOpen, "Import OPML", "OPML", "*.opml;*.xml");
+    if (!file) return;
+    try {
+      const text = await IOUtils.readUTF8(file.path);
+      const before = state.feeds.length;
+      const ok = await api.importOpml(Zotero, text);
+      if (!ok) {
+        api.notify("The file is not an OPML file.", false);
+        return;
+      }
+      await refreshAll();
+      const count = state.feeds.length - before;
+      api.notify(`${count} feed${count === 1 ? "" : "s"} imported.`, true);
+    } catch (error) {
+      api.notify(error?.message || String(error), false);
+      Zotero.logError(error);
+    }
+  }
+
+  async function exportOpmlCommand() {
+    const Ci = Components.interfaces;
+    const file = await pickFile(Ci.nsIFilePicker.modeSave, "Export OPML", "OPML", "*.opml", "feeds.opml");
+    if (!file) return;
+    if (file.exists() && !Services.prompt.confirm(window, "Replace file", `${file.path} exists. Replace it?`)) return;
+    try {
+      await IOUtils.writeUTF8(file.path, api.opml(state.feeds));
+      api.notify(`Feeds exported to ${file.path}`, true);
+    } catch (error) {
+      api.notify(error?.message || String(error), false);
+      Zotero.logError(error);
     }
   }
 
