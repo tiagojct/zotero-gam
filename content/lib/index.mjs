@@ -19,13 +19,24 @@ function asList(v) {
   return v ? [v] : [];
 }
 
-const prefixOf = (literatureFolder) => nfc(literatureFolder).replace(/\/+$/, "") + "/";
+const prefixOf = (literatureFolder) => {
+  const folder = nfc(literatureFolder).replace(/\/+$/, "");
+  return folder ? folder + "/" : "";
+};
 
-/** The references in one file and, for a file in the literature folder, its note. */
+/**
+ * The references in one file and, for a literature note, its note.
+ * An empty litPrefix is root mode: a Markdown file with a citekey frontmatter is a note anywhere.
+ * A non-empty prefix is folder mode: every Markdown file in the folder is a note.
+ */
 function analyze(path, text, litPrefix) {
   const refs = extractRefs(text);
-  if (!path.startsWith(litPrefix) || !path.endsWith(".md")) return { refs, note: null };
+  const inLiterature = litPrefix ? path.startsWith(litPrefix) : path.endsWith(".md");
+  if (!inLiterature || !path.endsWith(".md")) return { refs, note: null };
   const { data, body } = parseFrontmatter(text);
+  if (!litPrefix && !(typeof data.citekey === "string" && data.citekey.trim())) {
+    return { refs, note: null };
+  }
   const stem = path.split("/").pop().replace(/\.md$/, "");
   const citekey = nfc(typeof data.citekey === "string" && data.citekey ? data.citekey : stem);
   const itemKey = (typeof data.zotero === "string" && data.zotero.match(ZOTERO_KEY)?.[1]) || "";

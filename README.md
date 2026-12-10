@@ -10,7 +10,7 @@ A gam is a meeting of two whaling ships at sea to exchange news.
 - Column "Cited in": the number of vault notes that cite the item, by citekey (`[[key]]`, `@key`, `[@key]`, `[@{key}]`), Zotero link or DOI. The first click on the header shows the most cited items first.
 - Feeds: Tools > Feeds… opens a window with the unread count of each feed and the items of the selected feed, with All / Unread / Read and Mark all read. The preview shows the abstract (OpenAlex, then Crossref, then the feed), a Saved marker for items in My Library, Save to My Library, and Save and create note. Add, edit, refresh and remove feeds, and import or export OPML. Read state is local to the computer: Zotero does not sync it. A save goes to the root of My Library. The Saved marker uses the DOI; it compares title and year only when the feed item has no DOI.
 - Item pane section "Vault": the title, status, tags and summary of the note, and the vault notes that cite the item.
-- Create note: writes `<literature folder>/<citekey>.md` with the frontmatter that Sub-Sub uses, and adds a Zotero child note with an obsidian:// link.
+- Create note: writes `<literature folder>/<citekey>.md`, or `<citekey>.md` at the vault root when the literature folder is empty, with the frontmatter that Sub-Sub uses, and adds a Zotero child note with an obsidian:// link.
 - Create notes for collection: for the items of a collection that have no note. It shows a list of the files and citekeys first and writes nothing until you select Create. Clear the box of a note to leave it out. The items are those that the item list shows, so "Show Items from Subcollections" counts.
 - Add Zotero link to note: for an item whose literature note is in the vault but has no child note with the obsidian:// link (for example a note that another tool wrote), adds that child note. It also sets the citekey of the note when the item has none and no other item uses it. It writes nothing in the vault.
 - Citation keys: gam gives keys in the form jacinto2026, jacinto2026a (the rule of zotero-local-mcp). It never changes a key that exists.
@@ -56,7 +56,7 @@ Zotero Settings > gam:
 |---|---|
 | Vault folder | empty: set it before first use |
 | Obsidian vault name | empty (the vault folder name) |
-| Literature folder | literature |
+| Literature folder | literature (empty: the vault root) |
 | Folders that "Cited in" leaves out | archive,.obsidian,.trash |
 | Marker tag for the child note | empty |
 | Open the new note in Obsidian | on |
@@ -71,7 +71,7 @@ Zotero Settings > gam:
 | Move imported files to | empty (the subfolder "imported") |
 
 - The vault folder must contain the `.obsidian` folder.
-- The literature folder is a folder inside the vault. It cannot be hidden or contain "..".
+- The literature folder may be empty: new notes then go to the vault root, and a root note counts as literature only when its frontmatter has a citekey. A non-empty folder is a folder inside the vault; it cannot be hidden or contain "..".
 - gam does not follow links to folders (symbolic links). Notes in a linked folder do not show in Zotero.
 - gam reads the vault again when you return to the Zotero window (at most once each 30 seconds) and one second after a setting changes. It reads only the files that changed. Tools > Refresh gam index reads all files again.
 

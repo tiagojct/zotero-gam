@@ -4,7 +4,7 @@
 import { buildIndex, isCached } from "./lib/index.mjs";
 import { currentKey } from "./lib/citekey.mjs";
 import { parseUris } from "./lib/obsidian.mjs";
-import { expandHome, checkLiteratureFolder, checkImportFolders } from "./lib/paths.mjs";
+import { expandHome, checkLiteratureFolder, checkImportFolders, literatureFolderValue } from "./lib/paths.mjs";
 import { columnSignature, isNoteEvent } from "./lib/state.mjs";
 import { makeRefresher, makeDebounce } from "./lib/refresher.mjs";
 import { registerColumn } from "./ui/column.mjs";
@@ -83,7 +83,7 @@ export const Gam = {
   prefs: {
     vault: () => expandHome(String(pref("vault") || "").trim(), homeDir),
     vaultName: () => String(pref("vaultName") || "") || (Gam.prefs.vault() ? PathUtils.filename(Gam.prefs.vault()) : ""),
-    literatureFolder: () => String(pref("literatureFolder") || "literature").replace(/^\/+|\/+$/g, ""),
+    literatureFolder: () => literatureFolderValue(pref("literatureFolder")),
     exclude: () => String(pref("exclude") ?? "").split(",").map((s) => s.trim()).filter(Boolean),
     marker: () => String(pref("marker") || ""),
     openAfterCreate: () => pref("openAfterCreate") !== false,

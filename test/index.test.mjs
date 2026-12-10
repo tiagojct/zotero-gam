@@ -142,3 +142,36 @@ test("the DOI of a note survives a cached scan", () => {
   const i = buildIndex([{ path: "lit/doipaper.md", text: null, stamp: "s1" }], { literatureFolder: "lit", cache });
   assert.equal(i.noteForDoi("10.5555/abc").path, "lit/doipaper.md");
 });
+
+test("root mode: a note is a Markdown file with a citekey, anywhere in the vault", () => {
+  const i = buildIndex([
+    { path: "paper2026.md", text: "---\ntitle: Paper\ncitekey: paper2026\nstatus: read\n---\n## Summary\n\nS.\n" },
+    { path: "daily.md", text: "---\ntitle: Day\n---\nSee [[paper2026]].\n" },
+    { path: "notes/nested.md", text: "---\ncitekey: nested2026\n---\n" },
+  ], { literatureFolder: "" });
+  assert.equal(i.noteFor({ citekey: "paper2026" }).path, "paper2026.md");
+  assert.equal(i.noteFor({ citekey: "nested2026" }).path, "notes/nested.md");
+  assert.equal(i.noteFor({ citekey: "daily" }), null);
+  assert.deepEqual(i.citedIn({ citekey: "paper2026" }), ["daily.md"]);
+});
+
+test("root mode: a file without a citekey is not a note, and excluded files do not count", () => {
+  const i = buildIndex([
+    { path: "nofm.md", text: "See [[paper2026]]." },
+    { path: "archive/old.md", text: "---\ncitekey: old2026\n---\n", excluded: true },
+    { path: "paper2026.md", text: "---\ncitekey: paper2026\n---\n" },
+  ], { literatureFolder: "" });
+  assert.equal(i.noteFor({ citekey: "nofm" }), null);
+  assert.equal(i.noteFor({ citekey: "old2026" }), null);
+  assert.deepEqual(i.citedIn({ citekey: "paper2026" }), ["nofm.md"]);
+});
+
+test("root mode: the cache keeps the note and a folder scan invalidates it", () => {
+  const cache = new Map();
+  const text = "---\ncitekey: paper2026\n---\n";
+  buildIndex([{ path: "paper2026.md", text, stamp: "s1" }], { literatureFolder: "", cache });
+  const i = buildIndex([{ path: "paper2026.md", text: null, stamp: "s1" }], { literatureFolder: "", cache });
+  assert.equal(i.noteFor({ citekey: "paper2026" }).path, "paper2026.md");
+  const folder = buildIndex([{ path: "paper2026.md", text: null, stamp: "s1" }], { literatureFolder: "lit", cache });
+  assert.equal(folder.noteFor({ citekey: "paper2026" }), null);
+});

@@ -42,3 +42,9 @@ test("an existing citekey wins over a proposed key", () => {
   assert.equal(p.citekey, "mykey2026");
   assert.equal(p.newKey, false);
 });
+
+test("an empty literature folder writes the note at the vault root", () => {
+  const p = planNote({ ...base, literatureFolder: "", taken: new Set() });
+  assert.equal(p.relPath, `${p.citekey}.md`);
+  assert.ok(!p.relPath.startsWith("/"));
+});

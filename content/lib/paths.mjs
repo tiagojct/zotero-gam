@@ -17,12 +17,21 @@ export function expandHome(path, homeDir) {
 }
 
 /**
+ * The literature folder setting: an empty user value means the vault root. Only a missing pref
+ * falls back to "literature".
+ */
+export function literatureFolderValue(value) {
+  return String(value ?? "literature").replace(/^\/+|\/+$/g, "");
+}
+
+/**
  * null when value (the literature folder setting, without leading or trailing "/") is a folder
  * inside the vault that the scan reads, else the message for the user.
  */
 export function checkLiteratureFolder(value) {
   const parts = String(value ?? "").split("/").filter(Boolean);
-  if (!parts.length) return "Set the literature folder in Settings > gam (a folder inside the vault).";
+  // An empty folder means the vault root: a note then counts by its citekey frontmatter.
+  if (!parts.length) return null;
   if (parts.some((p) => p.startsWith(".") || p.includes("\\"))) {
     return `Literature folder not valid: "${value}". Use a folder inside the vault that is not hidden, for example literature.`;
   }
