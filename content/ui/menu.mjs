@@ -201,6 +201,11 @@ export function registerMenus(Gam) {
     menus: [
       {
         menuType: "menuitem",
+        l10nID: "gam-menu-feeds",
+        onCommand: () => Gam.actions.openFeeds?.(),
+      },
+      {
+        menuType: "menuitem",
         l10nID: "gam-menu-refresh",
         // A full scan: every file is read again.
         onCommand: () => {

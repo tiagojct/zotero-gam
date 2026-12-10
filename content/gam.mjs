@@ -10,6 +10,7 @@ import { makeRefresher, makeDebounce } from "./lib/refresher.mjs";
 import { registerColumn } from "./ui/column.mjs";
 import { registerPane } from "./ui/pane.mjs";
 import { registerMenus } from "./ui/menu.mjs";
+import { openFeedsWindow } from "./ui/feeds-window.mjs";
 import { confirmClean } from "./ui/clean-dialog.mjs";
 import { createNote, linkNote, notify } from "./create.mjs";
 import { scanKeys, checkKeyChanges, autoKeys } from "./keys.mjs";
@@ -74,8 +75,10 @@ export const Gam = {
   onRefresh: [],
   // Functions called in shutdown() (for example, to unregister the column).
   cleanups: [],
-  // Actions that startup() adds (createNote, linkNote, clean).
+  // Actions that startup() adds (createNote, linkNote, clean, openFeeds).
   actions: {},
+  // The Feeds window, while it is open.
+  feedWindow: null,
 
   prefs: {
     vault: () => expandHome(String(pref("vault") || "").trim(), homeDir),
@@ -187,6 +190,7 @@ export const Gam = {
     this.actions.clean = (items, opts) => cleanItems(this, items, {
       ...opts, confirm: async (plan) => confirmClean(this, plan, opts.name),
     });
+    this.actions.openFeeds = () => openFeedsWindow(this);
     registerColumn(this);
     registerPane(this);
     registerMenus(this);
@@ -240,6 +244,12 @@ export const Gam = {
     refresher = null;
     for (const win of [...focusHandlers.keys()]) this.onMainWindowUnload(win);
     focusHandlers.clear();
+    try {
+      this.feedWindow?.close();
+    } catch {
+      // The window is already gone.
+    }
+    this.feedWindow = null;
     for (const fn of this.cleanups.splice(0)) {
       try {
         fn();

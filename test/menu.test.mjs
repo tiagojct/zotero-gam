@@ -79,6 +79,16 @@ test("the Tools menu has Citation keys", () => {
   assert.equal(s.menus["gam-tools"].target, "main/menubar/tools");
 });
 
+test("the Tools menu opens the feeds window", () => {
+  const s = setup();
+  let opened = 0;
+  s.Gam.actions = { openFeeds: () => { opened += 1; } };
+  const entry = s.find("gam-tools", "gam-menu-feeds");
+  assert.ok(entry);
+  entry.onCommand();
+  assert.equal(opened, 1);
+});
+
 // --- Clean library
 
 function cleanSetup({ type = "user", editable = true, selected = [1] } = {}) {
