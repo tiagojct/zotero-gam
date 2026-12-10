@@ -60,6 +60,8 @@ function dateOf(item) {
 /** The items of a feed, newest first; items without a date go last. */
 export async function feedItems(Zotero, libraryID) {
   const items = await Zotero.Items.getAll(libraryID, true, false);
+  // Feed items come without itemData loaded; getField() throws for a field that is not set.
+  if (items.length) await Zotero.Items.loadDataTypes(items, ["itemData"]);
   return [...items].sort((a, b) => {
     const da = dateOf(a);
     const db = dateOf(b);

@@ -30,7 +30,11 @@ function makeZotero({ feeds = [], library = [], feed = [] } = {}) {
       get: () => feedRef,
       importFromOPML: async (text) => text.includes("xmlUrl"),
     },
-    Items: { getAll: async (libraryID) => (libraryID === 1 ? library : feed), get: (id) => map.get(id) },
+    Items: {
+      getAll: async (libraryID) => (libraryID === 1 ? library : feed),
+      get: (id) => map.get(id),
+      loadDataTypes: async () => {},
+    },
     DB: { executeTransaction: async (fn) => fn() },
     Feed: class {
       constructor() { this.saved = 0; }
@@ -62,6 +66,18 @@ test("itemFields reads the fields of a feed item", () => {
 test("feedItems sorts by date, newest first, empty dates last", () => {
   const s = makeZotero({ feed: [makeItem(1, { date: "2026-01-01" }), makeItem(2, { date: "" }), makeItem(3, { date: "2026-02-01" })] });
   return feedItems(s.Zotero, 2).then((items) => assert.deepEqual(items.map((i) => i.id), [3, 1, 2]));
+});
+
+test("feedItems loads the item data before the window reads the fields", async () => {
+  const s = makeZotero({ feed: [makeItem(1)] });
+  let loaded = 0;
+  s.Zotero.Items.loadDataTypes = async (items, types) => {
+    loaded += 1;
+    assert.deepEqual(items.map((item) => item.id), [1]);
+    assert.deepEqual(types, ["itemData"]);
+  };
+  await feedItems(s.Zotero, 2);
+  assert.equal(loaded, 1);
 });
 
 test("buildLibraryIndex leaves out the trash and non-regular items", async () => {

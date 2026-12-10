@@ -307,7 +307,8 @@
 
   function renderItems() {
     const feed = selectedFeed();
-    itemsHead.textContent = feed ? feed.name : "Select a feed";
+    itemsHead.replaceChildren(h("div", feed ? feed.name : "Select a feed"));
+    if (feed?.error) itemsHead.append(h("div", `Last refresh failed: ${feed.error}`, "gam-feed-error"));
     const visible = visibleItems();
     for (const filter of FILTERS) {
       const button = filterButtons.get(filter.id);
