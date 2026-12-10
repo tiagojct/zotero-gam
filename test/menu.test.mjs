@@ -80,6 +80,16 @@ test("the Tools menu has Citation keys", () => {
   assert.equal(s.menus["gam-tools"].target, "main/menubar/tools");
 });
 
+test("Rename citation key shows for one editable regular item with a key", () => {
+  const s = setup("old2020");
+  const entry = s.find("gam-item", "gam-menu-rename-key");
+  const item = { isRegularItem: () => true, isEditable: () => true, library: { editable: true } };
+  assert.equal(visible(entry, { items: [item] }), true);
+  assert.equal(visible(entry, { items: [item, item] }), false);
+  const noKey = setup("");
+  assert.equal(visible(noKey.find("gam-item", "gam-menu-rename-key"), { items: [item] }), false);
+});
+
 test("Update note metadata shows for a regular item with a literature note", () => {
   const s = setup();
   s.Gam.state.index = { noteFor: () => ({ path: "lit/cai2026.md", status: "read" }) };

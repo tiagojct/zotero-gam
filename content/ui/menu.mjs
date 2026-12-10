@@ -9,6 +9,7 @@ import { canClean, isOrphan } from "../clean.mjs";
 import { canFind } from "../find-pdf.mjs";
 import { updateNotes } from "../update-note.mjs";
 import { confirmUpdates } from "./update-dialog.mjs";
+import { renameKeyCommand } from "./rename-dialog.mjs";
 
 export function registerMenus(Gam) {
   const Zotero = Gam.Zotero;
@@ -105,6 +106,18 @@ export function registerMenus(Gam) {
         onCommand: (ev, ctx) => {
           const items = (ctx.items || []).filter((i) => canChange(i) && missingLinks(Gam, i));
           linkNotes(Gam, items).catch((e) => Zotero.logError(e));
+        },
+      },
+      {
+        menuType: "menuitem",
+        l10nID: "gam-menu-rename-key",
+        onShowing: (ev, ctx) => {
+          const item = single(ctx);
+          ctx.setVisible(!!item && item.isRegularItem() && canChange(item) && !!Gam.itemInfo(item).citekey);
+        },
+        onCommand: (ev, ctx) => {
+          const item = single(ctx);
+          if (item) renameKeyCommand(Gam, item).catch((e) => report(e));
         },
       },
       {
