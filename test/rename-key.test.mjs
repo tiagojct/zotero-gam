@@ -76,6 +76,34 @@ test("renameKey saves the key, renames the note, updates references and the chil
   assert.match(fs.readFileSync(`${s.vault}/data/gam-notes.jsonl`, "utf8"), /"key":"reference"/);
 });
 
+test("a key that differs only in case is refused", async () => {
+  const s = setup();
+  const result = await renameKey(s.Gam, s.item, {
+    newKey: "OLD2020",
+    taken: new Set(["old2020"]),
+    saveKey: s.saveKey,
+    confirm: async () => true,
+  });
+  assert.equal(result.ok, false);
+  assert.match(result.error, /same key/i);
+  assert.equal(s.saved(), null);
+});
+
+test("a failed Zotero key write leaves the vault untouched", async () => {
+  const s = setup();
+  const result = await renameKey(s.Gam, s.item, {
+    newKey: "new2020",
+    taken: new Set(["old2020"]),
+    saveKey: async () => { throw new Error("Zotero is read-only"); },
+    confirm: async () => true,
+  });
+  assert.equal(result.ok, false);
+  assert.match(result.error, /read-only/);
+  assert.equal(fs.existsSync(`${s.vault}/lit/old2020.md`), true);
+  assert.equal(fs.existsSync(`${s.vault}/lit/new2020.md`), false);
+  assert.equal(fs.readFileSync(`${s.vault}/notes/a.md`, "utf8"), "Uses [[old2020|Alias]].\n");
+});
+
 test("a taken key is refused before anything is written", async () => {
   const s = setup();
   const result = await renameKey(s.Gam, s.item, {

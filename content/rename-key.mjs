@@ -31,6 +31,9 @@ export async function renameKey(Gam, item, { newKey, taken, saveKey = saveCiteke
   if (!oldKey) return failed("The item has no citation key.");
   if (!key) return failed("Write a new citation key.");
   if (key === oldKey) return failed("The new key is the same as the old key.");
+  if (key.toLowerCase() === oldKey.toLowerCase()) {
+    return failed("The new key is the same key, ignoring case.");
+  }
   if (!safeFileKey(key) || /\s/.test(key)) return failed(`The key "${key}" cannot be a file name.`);
   if (!Gam.state.index) return failed(Gam.state.error || "The vault index is not ready.");
 
@@ -93,7 +96,11 @@ export async function renameKey(Gam, item, { newKey, taken, saveKey = saveCiteke
   const plan = { oldKey, newKey: key, note: notePlan, files, children };
   if (confirm && !(await confirm(plan))) return { ok: false, cancelled: true };
 
-  await saveKey(Zotero, item, key);
+  try {
+    await saveKey(Zotero, item, key);
+  } catch (e) {
+    return failed(`The citation key was not saved: ${e?.message || e}`);
+  }
   const logs = [];
   try {
     for (const file of files) {
@@ -105,7 +112,9 @@ export async function renameKey(Gam, item, { newKey, taken, saveKey = saveCiteke
       if (notePlan.text !== undefined) {
         await IOUtils.writeUTF8(fromAbs, notePlan.text, { tmpPath: `${fromAbs}.tmp` });
       }
-      if (notePlan.to !== notePlan.from) await IOUtils.move(fromAbs, joinPath(vault, notePlan.to));
+      if (notePlan.to !== notePlan.from) {
+        await IOUtils.move(fromAbs, joinPath(vault, notePlan.to), { noOverwrite: true });
+      }
       logs.push({ path: notePlan.to, key: "citekey", old: oldKey, new: key });
       if (notePlan.to !== notePlan.from) {
         logs.push({ path: notePlan.to, key: "file", old: notePlan.from, new: notePlan.to });
